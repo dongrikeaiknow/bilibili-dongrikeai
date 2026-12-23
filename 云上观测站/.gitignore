@@ -1,0 +1,6 @@
+data/
+node_modules/
+*.log
+*.tmp
+*.tmp-*
+data/*.broken-*

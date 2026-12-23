@@ -1,0 +1,16 @@
+{
+  "name": "yunduo-observatory",
+  "version": "1.0.0",
+  "private": true,
+  "description": "云上观测站 · 本地 B 站 UP 主数据看板（零依赖）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "open": "node server.js --open",
+    "build": "node scripts/build.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

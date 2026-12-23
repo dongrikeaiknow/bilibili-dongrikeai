@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="云上观测站：把 B 站 UP 主的每一次更新，记成慢慢上升的线。本地保存、温柔记录。">
+  <meta name="theme-color" content="#FBF7EE">
+  <title>云上观测站 · 把你的更新记成慢慢上升的线</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23FBF7EE'/%3E%3Cpath d='M18 42a10 10 0 0 1 3-19 15 15 0 0 1 28 5 8 8 0 0 1-2 14H18z' fill='%2377B7E5'/%3E%3Ccircle cx='40' cy='15' r='5' fill='%23EEC65A'/%3E%3C/svg%3E">
+  <style>
+/*__STYLES__*/
+  </style>
+</head>
+<body>
+  <!-- 内联图标库（不依赖外部图标字体） -->
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-cloud-logo" viewBox="0 0 32 32">
+      <path d="M8.5 23.5h15a5.5 5.5 0 0 0 .7-11 8.2 8.2 0 0 0-15.6-1.2A6.2 6.2 0 0 0 8.5 23.5Z" fill="currentColor" opacity=".92"/>
+      <circle cx="23.3" cy="8.2" r="3.2" fill="var(--butter)"/>
+      <path d="M11.5 19.2c1.9-1.6 3.9-1.6 5.6-.5" fill="none" stroke="var(--card)" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="12.8" cy="15.5" r="1.2" fill="var(--card)"/><circle cx="19.6" cy="15.5" r="1.2" fill="var(--card)"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M18.6 5.4l-1.5 1.5M6.9 17.1l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24">
+      <path d="M19.3 15.1A8 8 0 0 1 8.9 4.7a.7.7 0 0 0-.9-.9 9.2 9.2 0 1 0 12.2 12.2.7.7 0 0 0-.9-.9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M16.2 3.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5L14.2 5.5l1.5-.5Z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24">
+      <path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="10.8" cy="10.8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="m15.6 15.6 4.3 4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M12 2.8c.5 4.6 2.3 6.9 8.2 9.2-5.9 2.3-7.7 4.6-8.2 9.2-.5-4.6-2.3-6.9-8.2-9.2 5.9-2.3 7.7-4.6 8.2-9.2Z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M19.4 8.6A8.4 8.4 0 0 0 4.7 7.3M4.6 15.4a8.4 8.4 0 0 0 14.7 1.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M19.7 3.8v4.8h-4.8M4.3 20.2v-4.8h4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24">
+      <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4.5 15.5v2.3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5M4.5 16.2v1.6a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-braces" viewBox="0 0 24 24">
+      <path d="M8.5 4.2c-2.1 0-2.5 1.2-2.5 3v2c0 1.2-.5 1.8-1.8 2.1v1.4c1.3.3 1.8.9 1.8 2.1v2c0 1.8.4 3 2.5 3M15.5 4.2c2.1 0 2.5 1.2 2.5 3v2c0 1.2.5 1.8 1.8 2.1v1.4c-1.3.3-1.8.9-1.8 2.1v2c0 1.8-.4 3-2.5 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="12" cy="12" r="1.3" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M4.5 7h15M9.5 7V4.6h5V7M7 7l.8 11.2a2 2 0 0 0 2 1.8h4.4a2 2 0 0 0 2-1.8L17 7M10.2 10.8v5.1M13.8 10.8v5.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+      <path d="m7 9.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+      <rect x="5" y="10.3" width="14" height="9.7" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M8.3 10.3V8a3.7 3.7 0 0 1 7.4 0v2.3M12 14v2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24">
+      <path d="M7.5 16.5 16.5 7.5M9 7.5h7.5V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 10.7v5.1M12 7.6v.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+      <path d="M12 4.2 21 19a1.1 1.1 0 0 1-1 1.7H4a1.1 1.1 0 0 1-1-1.7L12 4.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M12 9.5v4.7M12 17v.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5 12.6 4.5 4.4L19.2 6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-users" viewBox="0 0 24 24">
+      <circle cx="9" cy="8.5" r="3.3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M3.3 19.3c.3-3 2.6-5 5.7-5s5.4 2 5.7 5M15.7 5.6a3.1 3.1 0 0 1 0 5.9M17.2 14.4c1.9.4 3.3 1.9 3.6 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <rect x="3" y="4.5" width="18" height="15" rx="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="m10 8.7 5.2 3.3L10 15.3V8.7Z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24">
+      <path d="M12 20.3S3.8 15.4 3.8 9.3A4.6 4.6 0 0 1 12 6.5a4.6 4.6 0 0 1 8.2 2.8c0 6.1-8.2 11-8.2 11Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-comment" viewBox="0 0 24 24">
+      <path d="M20 11.3a7.5 7.5 0 0 1-8 7.3 9 9 0 0 1-3.7-.8L4 19.3l1.1-3.6A7 7 0 0 1 4 11.3a7.7 7.7 0 0 1 8-7.2 7.7 7.7 0 0 1 8 7.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M8.5 11.3h.1M12 11.3h.1M15.5 11.3h.1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <circle cx="12" cy="12" r="4.7" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M12 7.5v9M9.4 9.8h5.2M9.4 14.2h5.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-user-plus" viewBox="0 0 24 24">
+      <circle cx="10" cy="8.2" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M3.7 19.4c.3-3 2.6-5 6.3-5s6 2 6.3 5M18.5 7.5v6M15.5 10.5h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  <div class="sky-decor" aria-hidden="true">
+    <span class="sky-blob blob-1"></span>
+    <span class="sky-blob blob-2"></span>
+    <span class="sky-dots"></span>
+  </div>
+
+  <header class="site-nav" id="siteNav">
+    <nav class="nav-inner" aria-label="主导航">
+      <a class="brand" href="#overview" aria-label="云上观测站，回到顶部">
+        <span class="brand-mark"><svg class="icon"><use href="#i-cloud-logo"></use></svg></span>
+        <span class="brand-text">
+          <span class="brand-cn">云上观测站</span>
+          <span class="brand-en">UP OBSERVATORY</span>
+        </span>
+      </a>
+      <div class="nav-links" aria-label="页面导航">
+        <a class="nav-link is-active" href="#overview" data-nav="overview">总览</a>
+        <a class="nav-link" href="#trend" data-nav="trend">成长曲线</a>
+        <a class="nav-link" href="#content" data-nav="content">内容观察</a>
+        <a class="nav-link" href="#journal" data-nav="journal">观测日志</a>
+      </div>
+      <div class="nav-actions">
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="切换到夜间观测" title="切换主题">
+          <svg class="icon theme-icon-sun"><use href="#i-sun"></use></svg>
+          <svg class="icon theme-icon-moon"><use href="#i-moon"></use></svg>
+        </button>
+        <button id="mobileMenuBtn" class="icon-btn menu-btn" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobileMenu">
+          <svg class="icon"><use href="#i-menu"></use></svg>
+        </button>
+      </div>
+    </nav>
+    <div id="mobileMenu" class="mobile-menu" hidden>
+      <a class="mobile-link" href="#overview" data-nav="overview">总览</a>
+      <a class="mobile-link" href="#trend" data-nav="trend">成长曲线</a>
+      <a class="mobile-link" href="#content" data-nav="content">内容观察</a>
+      <a class="mobile-link" href="#journal" data-nav="journal">观测日志</a>
+    </div>
+  </header>
+
+  <div id="offlineBanner" class="offline-banner" hidden role="alert">
+    <div class="offline-inner">
+      <svg class="icon"><use href="#i-alert"></use></svg>
+      <span id="offlineText">没有连接到本地服务。请双击「启动看板.bat」，再刷新这个页面。</span>
+      <button id="retryConnectBtn" class="btn btn-ghost btn-sm" type="button">重新连接</button>
+    </div>
+  </div>
+
+  <main>
+    <section id="overview" class="hero section-shell">
+      <div class="hero-copy">
+        <div class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span>创作者的小小气象台</span>
+          <span class="eyebrow-en">UP OBSERVATORY</span>
+        </div>
+        <h1>把每一次更新，<br><span class="hl">记成慢慢上升的线。</span></h1>
+        <p class="hero-lead">不做焦虑的排行榜，只做你一个人的观测站。输入 B 站 UID，把粉丝、播放和作品，一天一天收进本机。</p>
+        <form id="uidForm" class="uid-form" novalidate autocomplete="off">
+          <label for="uidInput" class="sr-only">B 站 UID（数字）</label>
+          <div class="uid-input-wrap" id="uidInputWrap">
+            <span class="uid-prefix" aria-hidden="true">space.bilibili.com/</span>
+            <input id="uidInput" name="uid" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="200" placeholder="输入数字 UID" aria-describedby="uidHelp" spellcheck="false">
+          </div>
+          <button type="submit" class="btn btn-primary btn-start" id="startBtn">
+            <span class="btn-label">开始观测</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+        </form>
+        <p id="uidHelp" class="hero-hint" aria-live="polite">在 B 站个人空间网址里就能找到，例如 <b>space.bilibili.com/546195</b>。数据只保存在这台电脑。</p>
+        <div class="hero-chips" aria-label="产品特点">
+          <span class="chip"><svg class="icon"><use href="#i-lock"></use></svg>数据留在本机</span>
+          <span class="chip"><svg class="icon"><use href="#i-spark"></use></svg>每天一条，慢慢积累</span>
+          <span class="chip"><svg class="icon"><use href="#i-heart"></use></svg>不和别人比</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-sun"></div>
+        <svg class="mascot-svg" viewBox="0 0 480 430" role="img" aria-label="云朵观测员拿着小本子">
+          <defs>
+            <linearGradient id="cloudBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#FFFFFF"/>
+              <stop offset="1" stop-color="#EFF6F1"/>
+            </linearGradient>
+            <linearGradient id="bookCover" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#F9D77E"/>
+              <stop offset="1" stop-color="#F4C15C"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="242" cy="397" rx="155" ry="15" fill="#2F4A3F" opacity=".08"/>
+          <path d="M52 126c22-8 44 2 52 24-18 5-37 0-52-24Z" fill="#FFFFFF" opacity=".72"/>
+          <path d="M385 290c20-8 41-1 49 16-17 7-35 2-49-16Z" fill="#FFFFFF" opacity=".6"/>
+          <g class="spark spark-1"><path d="M96 78c2 11 6 16 18 20-12 4-16 9-18 20-2-11-6-16-18-20 12-4 16-9 18-20Z" fill="#F2C85A"/></g>
+          <g class="spark spark-2"><path d="M406 185c2 9 5 13 15 16-10 3-13 7-15 16-2-9-5-13-15-16 10-3 13-7 15-16Z" fill="#E97C67"/></g>
+          <g class="spark spark-3"><circle cx="82" cy="268" r="5" fill="#77B7E5"/></g>
+          <g class="mascot">
+            <path d="M191 337v25" stroke="#2F4A3F" stroke-width="15" stroke-linecap="round"/>
+            <path d="M289 337v25" stroke="#2F4A3F" stroke-width="15" stroke-linecap="round"/>
+            <ellipse cx="182" cy="367" rx="27" ry="11" fill="#F1BE8E" stroke="#2F4A3F" stroke-width="6"/>
+            <ellipse cx="298" cy="367" rx="27" ry="11" fill="#F1BE8E" stroke="#2F4A3F" stroke-width="6"/>
+            <path d="M125 311c-35 0-62-26-62-59 0-31 23-55 53-58 10-48 56-83 108-83 37 0 70 16 91 42 14-6 29-10 46-10 49 0 88 36 92 83 24 7 42 28 42 52 0 31-26 56-59 56H125Z" fill="url(#cloudBody)" stroke="#2F4A3F" stroke-width="8" stroke-linejoin="round"/>
+            <path d="M138 173c19-26 46-39 79-42" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" opacity=".9"/>
+            <!-- 小天线 -->
+            <path d="M273 114c8-27 19-43 35-54" fill="none" stroke="#2F4A3F" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="315" cy="52" r="12" fill="#F2C85A" stroke="#2F4A3F" stroke-width="6"/>
+            <!-- 腮红 -->
+            <ellipse cx="174" cy="278" rx="27" ry="14" fill="#F3A69B" opacity=".68"/>
+            <ellipse cx="346" cy="278" rx="27" ry="14" fill="#F3A69B" opacity=".68"/>
+            <!-- 眼睛 -->
+            <g class="mascot-eyes">
+              <ellipse cx="214" cy="248" rx="11" ry="16" fill="#2F4A3F"/>
+              <ellipse cx="306" cy="248" rx="11" ry="16" fill="#2F4A3F"/>
+              <circle cx="218" cy="242" r="4.2" fill="#FFFFFF"/>
+              <circle cx="310" cy="242" r="4.2" fill="#FFFFFF"/>
+            </g>
+            <path d="M245 272c10 11 21 11 31 0" fill="none" stroke="#2F4A3F" stroke-width="6.5" stroke-linecap="round"/>
+            <!-- 小围巾 -->
+            <path d="M153 315c53 26 119 26 174 0l6 19c-58 28-128 28-186 0l6-19Z" fill="#8FBFA4" stroke="#2F4A3F" stroke-width="5.5" stroke-linejoin="round"/>
+            <path d="M328 332l15 15-9 12-16-16Z" fill="#74A98D" stroke="#2F4A3F" stroke-width="5" stroke-linejoin="round"/>
+            <!-- 手里的小本子 -->
+            <g class="mascot-book" transform="rotate(-4 242 345)">
+              <rect x="186" y="320" width="114" height="78" rx="15" fill="url(#bookCover)" stroke="#2F4A3F" stroke-width="6"/>
+              <rect x="199" y="332" width="58" height="42" rx="8" fill="#FFFDF8" opacity=".88"/>
+              <path d="M210 345h34M210 356h23" stroke="#77B7E5" stroke-width="5" stroke-linecap="round"/>
+              <path d="M270 351h15M270 365h15" stroke="#2F4A3F" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+              <path d="M312 321l9-4 30 56-8 5-31-57Z" fill="#F4A28D" stroke="#2F4A3F" stroke-width="4" stroke-linejoin="round"/>
+              <path d="M319 370l-9 14 16-7Z" fill="#FBF7EE" stroke="#2F4A3F" stroke-width="4" stroke-linejoin="round"/>
+            </g>
+            <!-- 举起来的小手 -->
+            <path d="M110 296c-18-8-27-22-31-39" fill="none" stroke="#2F4A3F" stroke-width="14" stroke-linecap="round"/>
+            <path d="M110 296c-18-8-27-22-31-39" fill="none" stroke="#EFF6F1" stroke-width="6" stroke-linecap="round"/>
+            <path d="M377 300c16-5 27-16 33-30" fill="none" stroke="#2F4A3F" stroke-width="14" stroke-linecap="round"/>
+            <path d="M377 300c16-5 27-16 33-30" fill="none" stroke="#EFF6F1" stroke-width="6" stroke-linecap="round"/>
+          </g>
+          <!-- 小纸船一样的云 -->
+          <g opacity=".75">
+            <path d="M31 351c0-11 9-19 20-19 4-11 15-18 27-18 15 0 27 10 30 24 10 1 17 8 17 17 0 10-8 17-19 17H51c-11 0-20-8-20-21Z" fill="#FFFFFF" stroke="#2F4A3F" stroke-width="4" opacity=".85"/>
+          </g>
+        </svg>
+        <div class="hero-float float-a">
+          <span class="float-dot dot-coral"></span>
+          <div><b>今天也记一笔</b><small>把变化收进小本子里</small></div>
+        </div>
+        <div class="hero-float float-b">
+          <svg class="icon"><use href="#i-spark"></use></svg>
+          <div><b>每天一小步</b><small>不和别人比速度</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-shell demo-banner-wrap" aria-label="当前数据模式">
+      <div id="demoBanner" class="demo-banner" hidden>
+        <div class="demo-banner-left">
+          <span class="demo-stamp">示例数据</span>
+          <div>
+            <strong>先看看它长什么样</strong>
+            <p>下面是一位虚构的食品科学创作者「麦穗观察室」的 30 天观测。输入你的 B 站 UID，就能换下它，开始记录属于你的真实轨迹。</p>
+          </div>
+        </div>
+        <button id="demoCta" class="btn btn-soft btn-sm" type="button">换成我的 UID</button>
+      </div>
+    </section>
+
+    <section id="dashboard" class="section-shell dashboard" hidden aria-label="观测看板">
+      <div class="dashboard-head">
+        <div>
+          <div class="kicker"><span>01</span> OVERVIEW</div>
+          <h2>今天的气象概览</h2>
+        </div>
+        <div class="heading-actions">
+          <button id="syncBtn" class="btn btn-primary" type="button">
+            <svg class="icon"><use href="#i-refresh"></use></svg>
+            <span class="btn-label">收下今天的记录</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+          <button id="changeUidBtn" class="btn btn-ghost" type="button">更换 UP 主</button>
+        </div>
+      </div>
+      <div id="syncState" class="sync-state" aria-live="polite"></div>
+      <div id="warningBox" class="notice notice-warm" hidden role="status"></div>
+
+      <div class="profile-strip card" id="profileStrip">
+        <div class="profile-avatar-wrap">
+          <img id="profileAvatar" class="profile-avatar" alt="" referrerpolicy="no-referrer" hidden>
+          <div id="avatarFallback" class="avatar-fallback" aria-hidden="true">云</div>
+        </div>
+        <div class="profile-meta">
+          <div class="profile-name-line">
+            <h3 id="profileName">—</h3>
+            <span id="profileLevel" class="soft-tag" hidden></span>
+            <span id="demoTag" class="soft-tag tag-demo" hidden>示例数据</span>
+          </div>
+          <p id="profileSign" class="profile-sign"></p>
+          <div class="profile-sub">
+            <span id="profileUid"></span>
+            <span class="dot">·</span>
+            <span id="profileArchive"></span>
+            <span class="dot">·</span>
+            <span id="profileUpdated"></span>
+          </div>
+        </div>
+        <div class="profile-side">
+          <div class="last-sync-label">最近一次观测</div>
+          <div id="lastSyncValue" class="last-sync-value">—</div>
+          <div id="daysCount" class="last-sync-sub"></div>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid" aria-label="核心指标"></div>
+
+      <article class="panel card trend-panel" id="trend">
+        <div class="panel-head">
+          <div>
+            <div class="kicker"><span>02</span> GROWTH</div>
+            <h3>成长曲线</h3>
+            <p class="panel-desc" id="trendSummary">把每个观测日连起来，看看哪一天悄悄多了一点。</p>
+          </div>
+          <div class="panel-controls">
+            <div class="pill-group" id="metricPills" role="group" aria-label="选择要看的指标"></div>
+            <div class="segmented" id="rangeTabs" role="group" aria-label="选择时间范围">
+              <button type="button" data-range="7" class="is-active">近 7 次</button>
+              <button type="button" data-range="30">近 30 次</button>
+              <button type="button" data-range="all">全部</button>
+            </div>
+          </div>
+        </div>
+        <div class="trend-statline" aria-live="polite">
+          <div><span class="tiny-label">当前</span><strong id="trendCurrent">—</strong></div>
+          <div><span class="tiny-label">区间变化</span><strong id="trendDelta">—</strong></div>
+          <div><span class="tiny-label">区间最高</span><strong id="trendPeak">—</strong></div>
+        </div>
+        <div class="chart-box trend-box">
+          <div id="trendChart" class="chart" role="img" aria-label="指标成长曲线"></div>
+          <div id="trendEmpty" class="chart-empty" hidden></div>
+        </div>
+      </article>
+
+      <section id="content" class="content-grid" aria-label="内容观察">
+        <article class="panel card ranking-panel">
+          <div class="panel-head compact">
+            <div>
+              <div class="kicker"><span>03</span> CONTENT</div>
+              <h3>作品热度排行</h3>
+              <p class="panel-desc" id="rankingDesc">哪一条作品，被更多人看见了？</p>
+            </div>
+          </div>
+          <div class="pill-group small" id="videoMetricPills" role="group" aria-label="选择作品排行指标"></div>
+          <div class="chart-box ranking-box">
+            <div id="rankingChart" class="chart" role="img" aria-label="作品热度排行"></div>
+            <div id="rankingEmpty" class="chart-empty" hidden></div>
+          </div>
+        </article>
+        <article class="panel card mix-panel">
+          <div class="panel-head compact">
+            <div>
+              <div class="kicker">INTERACTION</div>
+              <h3>互动构成</h3>
+              <p class="panel-desc">点赞、评论、投币、收藏，都是观众留下的小回声。</p>
+            </div>
+          </div>
+          <div class="chart-box mix-box">
+            <div id="mixChart" class="chart" role="img" aria-label="互动构成环形图"></div>
+            <div id="mixEmpty" class="chart-empty" hidden></div>
+          </div>
+          <div id="mixLegend" class="mix-legend"></div>
+        </article>
+        <article class="panel card table-panel">
+          <div class="panel-head compact">
+            <div>
+              <div class="kicker">LIBRARY</div>
+              <h3>作品小档案馆</h3>
+              <p class="panel-desc" id="libraryDesc">点击标题去 B 站看一看。</p>
+            </div>
+            <div class="table-tools">
+              <label class="search-wrap">
+                <svg class="icon"><use href="#i-search"></use></svg>
+                <input id="videoSearch" type="search" placeholder="搜索作品标题…" aria-label="搜索作品标题" autocomplete="off">
+              </label>
+            </div>
+          </div>
+          <div class="table-scroll" tabindex="0" aria-label="作品表格，可横向滚动">
+            <table class="data-table video-table">
+              <thead>
+                <tr>
+                  <th class="col-title">作品</th>
+                  <th class="col-date"><button type="button" class="sort-btn" data-sort="pubdate">发布<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                  <th class="col-num"><button type="button" class="sort-btn" data-sort="view">播放<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                  <th class="col-num"><button type="button" class="sort-btn" data-sort="like">点赞<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                  <th class="col-num"><button type="button" class="sort-btn" data-sort="reply">评论<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                  <th class="col-num"><button type="button" class="sort-btn" data-sort="coin">投币<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                  <th class="col-num"><button type="button" class="sort-btn" data-sort="favorite">收藏<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                </tr>
+              </thead>
+              <tbody id="videoTableBody"></tbody>
+            </table>
+          </div>
+          <div id="libraryEmpty" class="table-empty" hidden></div>
+          <div class="table-foot" id="libraryFoot"></div>
+        </article>
+      </section>
+
+      <details class="panel card advanced-panel" id="advancedPanel">
+        <summary>
+          <div class="summary-title">
+            <span class="kicker">MORE</span>
+            <h3>进阶观察 <small>播放构成 · 单条作品追踪</small></h3>
+          </div>
+          <span class="summary-hint" id="advancedHint">展开看看</span>
+        </summary>
+        <div class="advanced-body">
+          <div class="advanced-grid">
+            <div class="advanced-card">
+              <div class="subhead">
+                <h4>播放构成</h4>
+                <p>每日作品列表 Top 8 的播放量堆叠，看播放从哪里来。</p>
+              </div>
+              <div class="chart-box small-chart">
+                <div id="streamChart" class="chart" role="img" aria-label="播放构成堆叠图"></div>
+                <div id="streamEmpty" class="chart-empty" hidden></div>
+              </div>
+            </div>
+            <div class="advanced-card">
+              <div class="subhead">
+                <h4>单条作品追踪</h4>
+                <p>挑一条作品，看看它的数据随观测日怎么变。</p>
+              </div>
+              <div class="inline-controls">
+                <select id="trackVideoSelect" class="select" aria-label="选择要追踪的作品"></select>
+                <select id="trackMetricSelect" class="select" aria-label="选择追踪指标">
+                  <option value="view">播放</option>
+                  <option value="like">点赞</option>
+                  <option value="reply">评论</option>
+                  <option value="coin">投币</option>
+                  <option value="favorite">收藏</option>
+                </select>
+              </div>
+              <div class="chart-box small-chart">
+                <div id="trackChart" class="chart" role="img" aria-label="单条作品趋势图"></div>
+                <div id="trackEmpty" class="chart-empty" hidden></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <article class="panel card journal-panel" id="journal">
+        <div class="panel-head">
+          <div>
+            <div class="kicker"><span>04</span> JOURNAL</div>
+            <h3>观测日志</h3>
+            <p class="panel-desc">自动记录、手动补录和导入的原始台账。每一天，都是你留下的证据。</p>
+          </div>
+          <div class="journal-actions">
+            <button id="addRecordBtn" class="btn btn-primary btn-sm" type="button"><svg class="icon"><use href="#i-plus"></use></svg>补录一笔</button>
+            <button id="importCsvBtn" class="btn btn-soft btn-sm" type="button"><svg class="icon"><use href="#i-upload"></use></svg>导入 CSV</button>
+            <button id="importJsonBtn" class="btn btn-soft btn-sm" type="button"><svg class="icon"><use href="#i-braces"></use></svg>导入 JSON</button>
+            <button id="exportJsonBtn" class="btn btn-soft btn-sm" type="button"><svg class="icon"><use href="#i-download"></use></svg>导出</button>
+          </div>
+        </div>
+        <div class="table-scroll journal-scroll" tabindex="0" aria-label="观测日志表格，可横向滚动">
+          <table class="data-table journal-table">
+            <thead>
+              <tr>
+                <th>观测日</th>
+                <th>粉丝</th>
+                <th>粉丝Δ</th>
+                <th>总播放</th>
+                <th>播放Δ</th>
+                <th>点赞</th>
+                <th>评论</th>
+                <th>投币</th>
+                <th>来源</th>
+                <th class="col-action">操作</th>
+              </tr>
+            </thead>
+            <tbody id="journalBody"></tbody>
+          </table>
+        </div>
+        <div id="journalEmpty" class="table-empty" hidden></div>
+        <div class="journal-foot">
+          <span id="journalFoot"></span>
+          <span class="foot-note">记录只保存在本机 data/state.json</span>
+        </div>
+      </article>
+    </section>
+
+    <section class="section-shell method-section" aria-label="观测口径说明">
+      <div class="method-card">
+        <div class="method-head">
+          <div>
+            <div class="kicker">FIELD NOTES</div>
+            <h2>观测口径小纸条</h2>
+          </div>
+          <p>看数字之前，先知道它们是怎么来的。</p>
+        </div>
+        <div class="method-grid">
+          <div class="method-item">
+            <span class="method-num">01</span>
+            <h4>数据从哪来</h4>
+            <p>每天点一次「收下今天的记录」，看板会向 B 站公开接口读取粉丝、关注、作品列表和互动数据。没有登录、没有爬虫软件。</p>
+          </div>
+          <div class="method-item">
+            <span class="method-num">02</span>
+            <h4>为什么有的数字是空的</h4>
+            <p>作品列表取不全时，总播放、总评论、总投币会留空，而不是把「部分作品」硬加成一个看起来很大的数字。旧记录不会被清空。</p>
+          </div>
+          <div class="method-item">
+            <span class="method-num">03</span>
+            <h4>怎样记更准</h4>
+            <p>同一天重复点同步只更新当天，不会多出一条；想修正某天就补录或导入 CSV。完整历史建议用自己的电脑每天记一次。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="section-shell footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark"><svg class="icon"><use href="#i-cloud-logo"></use></svg></span>
+        <div><b>云上观测站</b><span>UP OBSERVATORY · 给认真更新的你</span></div>
+      </div>
+      <p>本工具不是 B 站官方产品，数据来自公开接口，只保存在你的电脑里。</p>
+    </div>
+  </footer>
+
+  <!-- 手动补录 -->
+  <dialog id="recordDialog" class="modal" aria-labelledby="recordDialogTitle">
+    <form id="recordForm" class="modal-inner" novalidate>
+      <div class="modal-head">
+        <div>
+          <div class="kicker">MANUAL ENTRY</div>
+          <h3 id="recordDialogTitle">补录一笔观测</h3>
+          <p class="modal-sub">同一天已经有记录时，会合并保存；空着的格子不会清掉旧数据。</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-dialog="recordDialog" aria-label="关闭补录窗口"><svg class="icon"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="recordDate">观测日 <span class="req">*</span></label>
+          <input id="recordDate" name="date" type="date" required>
+          <p id="recordDateHint" class="field-hint"></p>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label for="recFans">粉丝</label><input id="recFans" name="fans" type="number" min="0" step="1" inputmode="numeric" placeholder="留空表示不改"></div>
+          <div class="field"><label for="recFollowing">关注</label><input id="recFollowing" name="following" type="number" min="0" step="1" inputmode="numeric" placeholder="留空表示不改"></div>
+          <div class="field"><label for="recPlay">总播放</label><input id="recPlay" name="total_play" type="number" min="0" step="1" inputmode="numeric" placeholder="留空表示不改"></div>
+          <div class="field"><label for="recLike">总点赞</label><input id="recLike" name="total_like" type="number" min="0" step="1" inputmode="numeric" placeholder="留空表示不改"></div>
+          <div class="field"><label for="recComment">总评论</label><input id="recComment" name="total_comment" type="number" min="0" step="1" inputmode="numeric" placeholder="留空表示不改"></div>
+          <div class="field"><label for="recCoin">总投币</label><input id="recCoin" name="total_coin" type="number" min="0" step="1" inputmode="numeric" placeholder="留空表示不改"></div>
+        </div>
+        <div class="field">
+          <label for="recNote">小备注 <span class="opt">可选</span></label>
+          <input id="recNote" name="note" type="text" maxlength="240" placeholder="比如：这天补了一次旧数据">
+        </div>
+        <p id="recordFormError" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-dialog="recordDialog">取消</button>
+        <button type="submit" class="btn btn-primary" id="recordSubmitBtn"><span class="btn-label">保存这一笔</span><span class="btn-spinner" aria-hidden="true"></span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- CSV 导入 -->
+  <dialog id="csvDialog" class="modal modal-wide" aria-labelledby="csvDialogTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <div>
+          <div class="kicker">CSV IMPORT</div>
+          <h3 id="csvDialogTitle">导入 CSV 记录</h3>
+          <p class="modal-sub">支持 UTF-8 和 Excel 常见的 GBK/GB18030 编码；带引号的逗号、换行也能读懂。</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-dialog="csvDialog" aria-label="关闭 CSV 导入窗口"><svg class="icon"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="file-pick-row">
+          <label class="btn btn-soft btn-sm file-pick-btn" for="csvFileInput"><svg class="icon"><use href="#i-upload"></use></svg>选择 CSV 文件</label>
+          <input id="csvFileInput" type="file" accept=".csv,text/csv,text/plain" class="sr-only">
+          <span id="csvFileName" class="file-name">还没有选择文件</span>
+        </div>
+        <p class="modal-hint">表头支持「日期、粉丝、关注、总播放、总点赞、总评论、总投币、备注」，也能识别 date / fans 等英文名和旧版看板的列名。同一天的已有记录会合并，不会把旧字段清空。</p>
+        <div id="csvMappingSection" hidden>
+          <div class="mapping-head">
+            <h4>对一下列</h4>
+            <span id="csvEncodingBadge" class="soft-tag"></span>
+          </div>
+          <div class="mapping-grid" id="csvMappingGrid"></div>
+          <div id="csvIssues" class="import-issues" hidden></div>
+          <div class="preview-head">
+            <h4>前 5 行预览</h4>
+            <span id="csvCountBadge" class="soft-tag"></span>
+          </div>
+          <div class="preview-scroll"><table class="mini-table" id="csvPreviewTable"></table></div>
+        </div>
+        <p id="csvMessage" class="modal-hint">选择文件后，会自动识别表头并预览。没有日期或全部为空的行会被跳过，并在下方告诉你跳过了多少行。</p>
+        <p id="csvError" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-dialog="csvDialog">取消</button>
+        <button type="button" class="btn btn-primary" id="csvImportBtn" disabled><span class="btn-label">导入并合并</span><span class="btn-spinner" aria-hidden="true"></span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- JSON 导入 -->
+  <dialog id="jsonDialog" class="modal" aria-labelledby="jsonDialogTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <div>
+          <div class="kicker">JSON IMPORT</div>
+          <h3 id="jsonDialogTitle">导入 JSON 记录</h3>
+          <p class="modal-sub">可以导入从这个看板「导出」的文件，或者一个记录数组。记录会并入当前观测的 UP 主。</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-dialog="jsonDialog" aria-label="关闭 JSON 导入窗口"><svg class="icon"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="file-pick-row">
+          <label class="btn btn-soft btn-sm file-pick-btn" for="jsonFileInput"><svg class="icon"><use href="#i-braces"></use></svg>选择 JSON 文件</label>
+          <input id="jsonFileInput" type="file" accept=".json,application/json" class="sr-only">
+          <span id="jsonFileName" class="file-name">还没有选择文件</span>
+        </div>
+        <p class="modal-hint">文件需要是 UTF-8 编码。单个文件最大 5 MB；同一天的记录会合并，已有字段不会被空白值覆盖。</p>
+        <div id="jsonPreview" class="json-preview" hidden></div>
+        <p id="jsonMessage" class="modal-hint">支持两种结构：<code>{ "records": [ { "date": "2026-12-23", "fans": 100, ... } ] }</code> 或直接是记录数组。</p>
+        <p id="jsonError" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-dialog="jsonDialog">取消</button>
+        <button type="button" class="btn btn-primary" id="jsonImportBtn" disabled><span class="btn-label">导入并合并</span><span class="btn-spinner" aria-hidden="true"></span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 确认窗口 -->
+  <dialog id="confirmDialog" class="modal modal-small" aria-labelledby="confirmTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <div>
+          <div class="kicker">PLEASE CONFIRM</div>
+          <h3 id="confirmTitle">确认一下</h3>
+        </div>
+        <button type="button" class="icon-btn modal-close" id="confirmCloseBtn" aria-label="关闭确认窗口"><svg class="icon"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmText" class="confirm-text"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="confirmCancelBtn">再想想</button>
+        <button type="button" class="btn btn-primary" id="confirmOkBtn">确认</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+  <script>
+/*__APP_JS__*/
+  </script>
+</body>
+</html>
