@@ -10,7 +10,7 @@
   1. **本地完整模式**：`node server.js`（或 `启动看板.bat`）提供静态页面 + `/api/*`，可以同步、补录、导入导出、本地保存，也可选保存登录 Cookie。
   2. **静态示例模式**：GitHub Pages 上的 `云上观测站/web/index.html`（或直接双击该文件）没有后端，只展示内置 demo「麦穗观察室」；数据写入控件不可用。
 - **技术栈**：Node.js 18+ 标准库 + 原生 HTML/CSS/JS + 本地内置 ECharts 6.1.0。
-- **当前版本**：`1.2.0`。v1.1.0 加入「页面档案」与「反馈」工具包；v1.2.0 加入可选登录 Cookie、完整作品列表与总量修复（详见下文）。
+- **当前版本**：`1.2.1`。v1.1.0 加入「页面档案」与「反馈」工具包；v1.2.0 加入可选登录 Cookie、完整作品列表与总量修复；v1.2.1 增加同步失败/登录失效/当天未同步的顶部提醒（详见下文）。
 - **线上地址**：<https://dongrikeaiknow.github.io/bilibili-dongrikeai/>，由仓库根目录的 `index.html` 跳转到 `云上观测站/web/index.html`。
 
 完整人类可读说明在 [`README.md`](README.md)（仓库总览）和 [`云上观测站/README.md`](云上观测站/README.md)（用户手册）。
@@ -32,7 +32,7 @@ node server.js --open
 # 不自动打开浏览器：
 node server.js
 
-# 4. Windows 一键启动（等价于 build + server --open）
+# 4. Windows 一键启动（从仓库根目录运行；等价于 build + server --open）
 .\启动看板.bat
 .\启动看板.bat --no-open
 ```
@@ -49,10 +49,11 @@ node server.js
 ├─ .nojekyll                   让 Pages 原样提供静态文件
 ├─ README.md                   仓库总览、在线/本地区别、快速开始、开发与部署
 ├─ AGENTS.md                   本文件
+├─ 启动看板.bat                Windows 一键启动（必须保持 CRLF；根目录 .gitattributes 已约束）
+├─ .gitattributes              `*.bat text eol=crlf`
 └─ 云上观测站/
-   ├─ 启动看板.bat              Windows 一键启动（必须保持 CRLF；.gitattributes 已约束）
    ├─ server.js                HTTP 服务、静态文件、JSON API（可测试的 createApp）
-   ├─ package.json             start/open/build/test 脚本；version=1.2.0；node>=18
+   ├─ package.json             start/open/build/test 脚本；version=1.2.1；node>=18
    ├─ README.md                用户手册 / 功能 / CSV、JSON 示例 / FAQ
    ├─ lib/
    │  ├─ store.js              JSON 持久化、校验、合并、导入导出、错误类
@@ -66,8 +67,7 @@ node server.js
    │  └─ index.html            构建产物（本地服务 & Pages 实际提供的文件）
    ├─ test/                    node:test 测试（store / bilibili / server）
    ├─ data/                    运行时数据（state.json、可选的 bili-cookie.txt）；被 git 忽略
-   ├─ .gitignore
-   └─ .gitattributes           `*.bat text eol=crlf`
+   └─ .gitignore
 ```
 
 ### 源文件 vs 构建产物
@@ -161,8 +161,9 @@ node server.js
 
 - `web/index.template.html`：完整页面骨架、弹窗、内联 SVG 图标、内联 `<style>/*__STYLES__*/</style>` 与 `<script>/*__APP_JS__*/</script>`。保留两个占位符给 `scripts/build.js`。
 - `web/styles.css`：奶油云朵风格、CSS 变量、日/夜主题、响应式（≤768px 汉堡菜单）。改样式请在 `:root` / `[data-theme="night"]` 变量体系里做，不要改成深色默认。
-- `web/app.js`：单个 IIFE，约 3400 行；`state` 管理当前视图 / 离线 / demo / 筛选条件；`loadState()` 断网自动回退 demo；`render()` 由状态驱动；`renderCharts()` 延迟加载 ECharts；`init()` 绑定事件并首次加载。
+- `web/app.js`：单个 IIFE，约 3600 行；`state` 管理当前视图 / 离线 / demo / 筛选条件；`loadState()` 断网自动回退 demo；`render()` 由状态驱动；`renderCharts()` 延迟加载 ECharts；`init()` 绑定事件并首次加载。
 - 新增/调整交互后，至少手动验证：示例模式、真实（可先用临时测试数据）模式的增删改查、导入导出、主题切换、窄屏菜单和至少一次 `node --test`。
+- 顶部提醒在 `renderAlert()`：按优先级显示同步失败（`state.syncError`）、已保存 Cookie 失效（`state.auth.saved && !auth.status?.isLogin`）、当天还没记录（`最新记录日期 !== shanghaiToday()`）；`renderWarnings()` 读取 `record.videoCoverage`（不是 `coverage`）来保留部分数据提示，并给出「立即同步 / 更新登录」按钮。
 - 表单位禁用逻辑在 `updateControls()`；demo/离线时 `addRecordBtn`、`importCsvBtn`、`importJsonBtn`、`exportJsonBtn` 应被禁用，但同时保留可浏览图表。
 - ECharts 加载顺序：先本地 `/vendor/echarts.min.js`，失败再 CDN；不要硬编码依赖外网才能显示图表。
 
@@ -170,7 +171,7 @@ node server.js
 
 `web/index.template.html` 末尾有：
 
-- `<script id="cpk-meta" type="application/json">`：`pageId`、`title`、`version`、`updated`、`summary`、`sections`、`changelog`、`file`（repo/path/fingerprints）、`feedback`（repo / fallbackRepo / shareRepos）。当前 version 1.2.0、repo `dongrikeaiknow/bilibili-dongrikeai`、fallback `dongrikeaiknow/issues`。
+- `<script id="cpk-meta" type="application/json">`：`pageId`、`title`、`version`、`updated`、`summary`、`sections`、`changelog`、`file`（repo/path/fingerprints）、`feedback`（repo / fallbackRepo / shareRepos）。当前 version 1.2.1、repo `dongrikeaiknow/bilibili-dongrikeai`、fallback `dongrikeaiknow/issues`。
 - `<script id="cute-page-kit">`：纯前端、零依赖的页面档案 + 反馈组件。生成顶栏 / 移动端「反馈」入口与右下角「页面档案」；提交时打开 GitHub 新建 Issue（带页面 ID、路径、版本、指纹）。
 
 维护规则：
@@ -203,6 +204,7 @@ node server.js
 ## 常见坑
 
 - **页面改了不生效**：改了 `index.template.html` 但没有 build；直接改 `web/index.html` 会在下次 build 被覆盖。
+- **找不到启动入口**：Windows 一键启动脚本在仓库根目录 `启动看板.bat`（`云上观测站/` 里没有），脚本内部会 `cd` 到 `云上观测站` 再执行 build 与 `server.js`；直接双击 `云上观测站/web/index.html` 只会进入静态示例模式。
 - **静态页面同步按钮不能用**：这是预期；在线/直接 double-click 是 demo 模式。本地运行 `启动看板.bat` 再试。
 - **“同步成功但数字为 0”**：不应出现；`arc/search` 的 vlist 只带 `play / comment / video_review`，点赞、投币等必须逐条调 `view` 补全；任何缺字段的状态都留 `null` 并给出提示，避免伪造 0 或把部分相加造假。`store.normalizeVideo` 也不再会把缺失统计改成 0。
 - **在测试里覆盖真实数据**：默认 `DATA_FILE` 是 `云上观测站/data/state.json`；测试请用临时目录 / `DATA_FILE` 覆盖。

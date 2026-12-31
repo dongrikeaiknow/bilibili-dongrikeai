@@ -289,6 +289,7 @@
           <button id="changeUidBtn" class="btn btn-ghost" type="button">更换 UP 主</button>
         </div>
       </div>
+      <div id="alertBox" class="notice notice-alert" hidden role="alert"></div>
       <div id="syncState" class="sync-state" aria-live="polite"></div>
       <div id="warningBox" class="notice notice-warm" hidden role="status"></div>
 
@@ -708,7 +709,7 @@
   "pageId": "bilibili-dongrikeai:云上观测站/web/index.html",
   "kind": "page",
   "title": "云上观测站 · UP OBSERVATORY",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "updated": "2026-12-31",
   "stem": "A",
   "stemName": "奶油云朵",
@@ -731,8 +732,17 @@
       "name": "观测日志"
     }
   ],
-  "summary": "云上观测站 · v1.2.0：把 B 站 UP 主的每一次更新记成慢慢上升的线——本地保存、公开数据同步、可选登录读完整作品与总量、成长曲线与观测日志都在这一页。",
+  "summary": "云上观测站 · v1.2.1：把 B 站 UP 主的每一次更新记成慢慢上升的线——本地保存、公开数据同步、可选登录读完整作品与总量、同步提醒、成长曲线与观测日志都在这一页。",
   "changelog": [
+    {
+      "version": "1.2.1",
+      "date": "2026-12-31",
+      "title": "同步失败、登录失效与当天未同步提醒",
+      "items": [
+        "看板顶部新增常驻提醒：同步失败、B 站登录 Cookie 失效、今天还没收集数据时都会醒目提示，并带「立即同步」或「更新登录」按钮。",
+        "修复刷新页面后「部分数据」提示消失的问题，作品列表不完整或未取到时仍会保留提示。"
+      ]
+    },
     {
       "version": "1.2.0",
       "date": "2026-12-31",

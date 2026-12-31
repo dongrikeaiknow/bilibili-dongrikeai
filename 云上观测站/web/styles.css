@@ -740,6 +740,10 @@ img { max-width: 100%; }
 }
 .notice-title .icon { width: 17px; height: 17px; color: var(--coral); }
 .notice ul { margin: 0; padding-left: 1.15em; display: flex; flex-direction: column; gap: 2px; }
+.notice-alert { border-color: rgba(228, 124, 102, 0.45); background: var(--coral-soft); }
+.notice-alert .notice-title { color: var(--danger); }
+.notice-alert p { margin: 2px 0 0; }
+.alert-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
 
 /* ---------- 账号资料条 ---------- */
 .profile-strip {

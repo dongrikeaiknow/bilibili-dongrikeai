@@ -636,6 +636,66 @@
     updateSyncButtonMode();
   }
 
+  function renderAlert(account, records) {
+    const box = byId('alertBox');
+    if (!box) return;
+    const auth = state.auth || { saved: false, status: null, warning: '' };
+    const signedIn = !!(auth.status && auth.status.isLogin);
+    const canShow = !!account && !state.isDemo && !state.offline && !state.isSyncing;
+    const syncAction = '<button type="button" class="btn btn-primary btn-sm" data-alert-action="sync">立即同步</button>';
+    const authAction = '<button type="button" class="btn btn-soft btn-sm" data-alert-action="auth">更新登录</button>';
+    let alert = null;
+
+    if (canShow && state.syncError) {
+      alert = {
+        title: '这次没有取到数据',
+        body: esc(state.syncError),
+        actions: auth.saved && !signedIn ? `${syncAction}${authAction}` : syncAction,
+      };
+    } else if (canShow && auth.saved && !signedIn) {
+      const message = auth.warning || '已保存的登录 Cookie 失效了，当前只能读取公开数据，作品列表和总量可能不全。';
+      const expired = message.includes('失效');
+      alert = {
+        title: expired ? 'B 站登录已失效' : 'B 站登录状态没核对成功',
+        body: `${esc(message)}${expired ? ' 到 B 站重新登录后，把新的 Cookie 粘贴到「登录状态」里即可。' : ''}`,
+        actions: authAction,
+      };
+    } else if (canShow) {
+      const today = shanghaiToday();
+      const latest = records.length ? records[records.length - 1] : null;
+      const latestDate = latest ? latest.date : '';
+      if (latestDate !== today) {
+        const dayLabel = `${Number(today.slice(5, 7))} 月 ${Number(today.slice(8, 10))} 日`;
+        const hint = latestDate
+          ? `最近一次记录停在 ${fullDateZh(latestDate)}。`
+          : '这个账号还没有任何记录。';
+        alert = {
+          title: `今天（${dayLabel}）还没有收集数据`,
+          body: `${esc(hint)} 点「立即同步」把今天的读数收进来；如果登录已过期，会在这里提示你更新 Cookie。`,
+          actions: syncAction,
+        };
+      }
+    }
+
+    if (!alert) {
+      box.hidden = true;
+      box.innerHTML = '';
+      box.onclick = null;
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML =
+      `<div class="notice-title"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>${esc(alert.title)}</div>` +
+      `<p>${alert.body}</p>` +
+      `<div class="alert-actions">${alert.actions}</div>`;
+    box.onclick = (event) => {
+      const button = event.target && event.target.closest ? event.target.closest('[data-alert-action]') : null;
+      if (!button) return;
+      if (button.dataset.alertAction === 'sync') runSync();
+      else if (button.dataset.alertAction === 'auth') openAuthDialog();
+    };
+  }
+
   function renderWarnings(records) {
     const box = byId('warningBox');
     if (!box) return;
@@ -644,9 +704,11 @@
       items.push(...state.warnings.map(String));
     }
     const latest = records.length ? records[records.length - 1] : null;
-    if (latest && latest.source === 'sync' && latest.coverage === 'partial') {
+    if (latest && latest.source === 'sync' && latest.videoCoverage && latest.videoCoverage !== 'full') {
       const errors = Array.isArray(latest.errors) ? latest.errors.map(String) : [];
-      let text = '本次自动同步只取到了部分数据：缺失的指标保持为空，不会被当作 0，旧记录里的数字也不会被清掉。';
+      let text = latest.videoCoverage === 'partial'
+        ? '本次自动同步只取到了部分数据：缺失的指标保持为空，不会被当作 0，旧记录里的数字也不会被清掉。'
+        : '本次自动同步没有取到作品列表，只拿到粉丝等公开指标：缺失的指标保持为空，不会被当作 0，旧记录里的数字也不会被清掉。';
       if (errors.length) text += ` 接口提示：${errors.slice(0, 2).join('；')}${errors.length > 2 ? ` 等 ${errors.length} 项` : ''}。`;
       items.push(text);
     }
@@ -1919,6 +1981,8 @@
     const button = byId('syncBtn');
     state.isSyncing = true;
     state.syncError = null;
+    state.warnings = [];
+    state.warningUid = null;
     state.syncMessage = '正在读取公开数据，稍等一下…';
     setBtnBusy(button, true, '正在同步…', '收下今天的记录');
     render();
@@ -1956,6 +2020,10 @@
       state.isSyncing = false;
       state.syncMessage = '';
       setBtnBusy(button, false, '正在同步…', '收下今天的记录');
+      // 同步失败或只拿到部分数据时，顺便核对登录态，及时提示 Cookie 失效
+      if (!state.offline && (state.syncError || (state.warnings && state.warnings.length))) {
+        await loadAuth();
+      }
       render();
     }
     return succeeded;
@@ -3103,6 +3171,7 @@
     if (demoBanner) demoBanner.hidden = !state.isDemo;
 
     renderProfile(account, records);
+    renderAlert(account, records);
     renderWarnings(records);
     renderKpi(account, records, computeDeltas(records));
     renderTrendMeta(account, records);
