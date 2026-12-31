@@ -21,6 +21,7 @@ const { BiliClient, BiliError } = require('./lib/bilibili');
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'web');
 const DEFAULT_DATA_FILE = path.join(ROOT, 'data', 'state.json');
+const DEFAULT_COOKIE_FILE = path.join(ROOT, 'data', 'bili-cookie.txt');
 const BODY_LIMIT = 5 * 1024 * 1024;
 
 const MIME = {
@@ -130,6 +131,20 @@ function assertSameOrigin(req) {
   }
 }
 
+function normalizeCookieInput(raw) {
+  const text = String(raw == null ? '' : raw)
+    .replace(/^\s*cookie\s*:\s*/i, '')
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
+  if (!text) throw new ValidationError('请先粘贴 B 站 Cookie');
+  if (text.length > 8192) throw new ValidationError('Cookie 内容过长，请只复制需要的那一段');
+  if (/[^\x20-\x7e]/.test(text)) throw new ValidationError('Cookie 里含有无法识别的字符，请重新复制');
+  if (!/(?:^|;\s*)SESSDATA=[^;\s]+/.test(text)) {
+    throw new ValidationError('Cookie 需要包含 SESSDATA（登录 B 站后才有）');
+  }
+  return text;
+}
+
 async function serveStatic(req, res, pathname, publicDir) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     throw httpError(405, '不支持的请求方式');
@@ -167,10 +182,55 @@ async function serveStatic(req, res, pathname, publicDir) {
   res.end(req.method === 'HEAD' ? undefined : data);
 }
 
-function createApp({ store, bili, publicDir = PUBLIC_DIR } = {}) {
+function createApp({ store, bili, publicDir = PUBLIC_DIR, cookieFile = DEFAULT_COOKIE_FILE } = {}) {
   if (!store) throw new Error('createApp 需要 store');
   if (!bili) bili = new BiliClient();
   const syncLocks = new Map();
+  let activeCookie = '';
+  let cookieLoaded = null;
+
+  function applyCookie(cookie) {
+    activeCookie = cookie || '';
+    if (typeof bili.setCookie === 'function') bili.setCookie(activeCookie);
+  }
+
+  function ensureCookieLoaded() {
+    if (!cookieLoaded) {
+      cookieLoaded = fs
+        .readFile(cookieFile, 'utf8')
+        .then((text) => {
+          let cookie = '';
+          try {
+            cookie = normalizeCookieInput(text);
+          } catch {
+            cookie = '';
+          }
+          if (cookie) applyCookie(cookie);
+        })
+        .catch(() => {});
+    }
+    return cookieLoaded;
+  }
+
+  async function authSummary() {
+    if (!activeCookie) return { saved: false, status: null };
+    if (typeof bili.whoami !== 'function') return { saved: true, status: null };
+    try {
+      const status = await bili.whoami();
+      if (status && status.isLogin) return { saved: true, status };
+      return {
+        saved: true,
+        status: null,
+        warning: '已保存的登录 Cookie 好像失效了，请重新登录 B 站后再粘贴一次。',
+      };
+    } catch (error) {
+      return {
+        saved: true,
+        status: null,
+        warning: `暂时没能向 B 站核对登录状态：${(error && error.message) || '请稍后再试'}`,
+      };
+    }
+  }
 
   async function handleSync(req, res) {
     const body = await readJson(req);
@@ -236,6 +296,44 @@ function createApp({ store, bili, publicDir = PUBLIC_DIR } = {}) {
 
     if (pathname.startsWith('/api/')) {
       if (method !== 'GET' && method !== 'HEAD') assertSameOrigin(req);
+      await ensureCookieLoaded();
+
+      if (pathname === '/api/auth' && method === 'GET') {
+        const summary = await authSummary();
+        sendJson(res, 200, { ok: true, ...summary });
+        return;
+      }
+
+      if (pathname === '/api/auth/cookie' && method === 'POST') {
+        const body = await readJson(req);
+        const cookie = normalizeCookieInput(body.cookie);
+        const previous = activeCookie;
+        applyCookie(cookie);
+        let status = null;
+        try {
+          if (typeof bili.whoami !== 'function') throw new BiliError('当前客户端不支持核对登录状态');
+          status = await bili.whoami();
+        } catch (error) {
+          applyCookie(previous);
+          if (error instanceof BiliError || error instanceof ValidationError) throw error;
+          throw new BiliError(`没能向 B 站核对登录状态：${(error && error.message) || '请稍后重试'}`, { status: 502 });
+        }
+        if (!status || !status.isLogin) {
+          applyCookie(previous);
+          throw new ValidationError('B 站没有认出这段 Cookie：可能复制不完整，或者登录已经过期，请重新登录后再复制一次。');
+        }
+        await fs.mkdir(path.dirname(cookieFile), { recursive: true });
+        await fs.writeFile(cookieFile, cookie, { encoding: 'utf8', mode: 0o600 });
+        sendJson(res, 200, { ok: true, saved: true, status });
+        return;
+      }
+
+      if (pathname === '/api/auth/cookie' && method === 'DELETE') {
+        applyCookie('');
+        await fs.rm(cookieFile, { force: true });
+        sendJson(res, 200, { ok: true, saved: false, status: null });
+        return;
+      }
 
       if (pathname === '/api/activate' && method === 'POST') {
         const body = await readJson(req);
@@ -355,6 +453,11 @@ function openBrowser(url) {
 
 async function main() {
   const dataFile = process.env.DATA_FILE ? path.resolve(process.env.DATA_FILE) : DEFAULT_DATA_FILE;
+  const cookieFile = process.env.COOKIE_FILE
+    ? path.resolve(process.env.COOKIE_FILE)
+    : process.env.DATA_FILE
+      ? path.join(path.dirname(dataFile), 'bili-cookie.txt')
+      : DEFAULT_COOKIE_FILE;
   const host = process.env.HOST || '127.0.0.1';
   const port = process.env.PORT ? Number(process.env.PORT) : 8787;
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -362,7 +465,7 @@ async function main() {
   }
   const store = new JsonStore(dataFile);
   await store.init();
-  const { server } = createApp({ store, bili: new BiliClient() });
+  const { server } = createApp({ store, bili: new BiliClient(), cookieFile });
   server.on('error', (error) => {
     if (error && error.code === 'EADDRINUSE') {
       console.error(`[启动失败] 端口 ${port} 已被占用。`);
@@ -372,12 +475,14 @@ async function main() {
     }
     process.exitCode = 1;
   });
+  const cookieSaved = await fs.access(cookieFile).then(() => true, () => false);
   server.listen(port, host, () => {
     const url = `http://${host === '127.0.0.1' ? '127.0.0.1' : host}:${port}`;
     console.log('────────────────────────────────────────');
     console.log(' 云上观测站 · UP OBSERVATORY 已启动');
     console.log(` 打开地址：${url}`);
     console.log(` 数据文件：${dataFile}`);
+    console.log(` 登录 Cookie：${cookieSaved ? `已保存（${cookieFile}）` : '未设置，只读公开数据'}`);
     console.log(' 关闭这个窗口即可停止服务。');
     console.log('────────────────────────────────────────');
     if (process.env.AUTO_OPEN === '1' || process.argv.includes('--open')) openBrowser(url);
@@ -405,6 +510,8 @@ module.exports = {
   todayInShanghai,
   readJson,
   serveStatic,
+  normalizeCookieInput,
   DEFAULT_DATA_FILE,
+  DEFAULT_COOKIE_FILE,
   PUBLIC_DIR,
 };

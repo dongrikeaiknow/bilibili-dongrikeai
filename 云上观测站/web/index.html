@@ -556,6 +556,9 @@ img { max-width: 100%; }
 .chip .icon { width: 14px; height: 14px; color: var(--sage); }
 .chip:nth-child(2) .icon { color: var(--coral); }
 .chip:nth-child(3) .icon { color: var(--rose); }
+.auth-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 13px; }
+.auth-status { color: var(--muted); font-size: 0.76rem; line-height: 1.6; }
+.auth-open-btn { flex: none; }
 
 .hero-art {
   position: relative;
@@ -1582,6 +1585,22 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
 }
 .field input::placeholder { color: var(--muted); font-weight: 400; }
 .field input:focus { border-color: var(--teal-bright); box-shadow: 0 0 0 3px var(--sky-soft); }
+.field textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  outline: none;
+  background: var(--input-bg);
+  color: var(--ink);
+  font: 500 0.78rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.6;
+  resize: vertical;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.field textarea::placeholder { color: var(--muted); font-weight: 400; font-family: var(--font-body); }
+.field textarea:focus { border-color: var(--teal-bright); box-shadow: 0 0 0 3px var(--sky-soft); }
 .field-hint { min-height: 1.2em; margin: 0; color: var(--muted); font-size: 0.71rem; line-height: 1.6; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 14px; }
 .form-error {
@@ -2112,6 +2131,10 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
           <span class="chip"><svg class="icon"><use href="#i-spark"></use></svg>每天一条，慢慢积累</span>
           <span class="chip"><svg class="icon"><use href="#i-heart"></use></svg>不和别人比</span>
         </div>
+        <div class="auth-line">
+          <span id="authStatus" class="auth-status" aria-live="polite">未登录 B 站：只读公开数据，作品列表可能不全。</span>
+          <button type="button" id="authOpenBtn" class="btn btn-soft btn-sm auth-open-btn" disabled>登录 B 站</button>
+        </div>
       </div>
       <div class="hero-art" aria-hidden="true">
         <div class="hero-sun"></div>
@@ -2591,6 +2614,34 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
     </div>
   </dialog>
 
+  <!-- B 站登录（可选）：只保存在本机，用来读取完整作品列表 -->
+  <dialog id="authDialog" class="modal" aria-labelledby="authDialogTitle">
+    <form id="authForm" class="modal-inner" novalidate>
+      <div class="modal-head">
+        <div>
+          <div class="kicker">BILIBILI LOGIN · OPTIONAL</div>
+          <h3 id="authDialogTitle">登录 B 站（可选）</h3>
+          <p class="modal-sub">不登录也能用；登录后同步时能读到完整作品列表和总播放、总评论、总投币。Cookie 只保存在这台电脑上，不导出、不上传。</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-dialog="authDialog" aria-label="关闭登录窗口"><svg class="icon"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <p id="authWho" class="modal-hint" hidden></p>
+        <div class="field">
+          <label for="authCookieInput">B 站 Cookie</label>
+          <textarea id="authCookieInput" rows="4" spellcheck="false" autocomplete="off" placeholder="粘贴浏览器里复制的整段 Cookie，至少要有 SESSDATA=..."></textarea>
+          <p class="field-hint">在浏览器登录 bilibili.com 后按 F12 → Application（应用程序）→ Cookies → https://www.bilibili.com，找到 SESSDATA 复制；或从 Network 里任一请求的 Request Headers 复制整段 Cookie。</p>
+        </div>
+        <p id="authError" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="authClearBtn" hidden>清除登录</button>
+        <button type="button" class="btn btn-ghost" data-close-dialog="authDialog">关闭</button>
+        <button type="submit" class="btn btn-primary" id="authSubmitBtn"><span class="btn-label">验证并保存</span><span class="btn-spinner" aria-hidden="true"></span></button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
   <script>
@@ -2673,6 +2724,7 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
     pendingConfirm: null,
     exportBusy: false,
     toasts: 0,
+    auth: { saved: false, status: null, warning: '' },
   };
 
   const byId = (id) => document.getElementById(id);
@@ -4293,6 +4345,7 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
       state.dataError = null;
       state.syncError = null;
       absorbServerState(payload.state);
+      await loadAuth();
       render();
       toast('本地服务已重新连上。', 'success');
       if (!window.echarts) loadECharts(true).catch(() => {});
@@ -4307,6 +4360,121 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
     } finally {
       setBtnBusy(button, false, '连接中…', '重新连接');
       updateSyncButtonMode();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // B 站登录状态（可选 Cookie）
+  // ---------------------------------------------------------------------------
+  function renderAuth() {
+    const auth = state.auth || { saved: false, status: null, warning: '' };
+    const statusEl = byId('authStatus');
+    const button = byId('authOpenBtn');
+    const who = byId('authWho');
+    const clearBtn = byId('authClearBtn');
+    const signedIn = !!(auth.status && auth.status.isLogin);
+    if (statusEl) {
+      if (state.offline) statusEl.textContent = '本地服务没连上，暂时不能设置 B 站登录。';
+      else if (signedIn) statusEl.textContent = `已登录：${auth.status.uname || auth.status.mid}（可读取完整作品列表）`;
+      else if (auth.saved) statusEl.textContent = auth.warning || '已保存登录 Cookie，但还没核对成功。';
+      else statusEl.textContent = '未登录 B 站：只读公开数据，作品列表可能不全。';
+    }
+    if (button) {
+      button.disabled = !!state.offline;
+      button.textContent = signedIn ? '登录状态' : '登录 B 站';
+    }
+    if (who) {
+      who.hidden = !signedIn;
+      who.innerHTML = signedIn
+        ? `当前已登录：<b>${esc(auth.status.uname || '未知')}</b>（UID ${esc(auth.status.mid || '—')}）`
+        : '';
+    }
+    if (clearBtn) clearBtn.hidden = !auth.saved;
+  }
+
+  async function loadAuth() {
+    try {
+      const payload = await apiRequest('/api/auth');
+      state.auth = { saved: !!payload.saved, status: payload.status || null, warning: payload.warning || '' };
+    } catch (error) {
+      if (error && error.network) state.auth = { saved: false, status: null, warning: '' };
+    }
+    renderAuth();
+  }
+
+  function setAuthError(message) {
+    const errorEl = byId('authError');
+    if (!errorEl) return;
+    errorEl.hidden = !message;
+    errorEl.textContent = message || '';
+  }
+
+  function resetAuthDialogUi() {
+    setAuthError('');
+    const input = byId('authCookieInput');
+    if (input) input.value = '';
+  }
+
+  function openAuthDialog() {
+    if (state.offline) {
+      toast('本地服务没连上，先启动看板再设置 B 站登录。', 'warn');
+      return;
+    }
+    resetAuthDialogUi();
+    renderAuth();
+    openDialog('authDialog');
+    const input = byId('authCookieInput');
+    if (input) window.setTimeout(() => input.focus(), 30);
+  }
+
+  async function submitAuthCookie(event) {
+    if (event) event.preventDefault();
+    const input = byId('authCookieInput');
+    const value = input ? input.value.trim() : '';
+    if (!value) {
+      setAuthError('先粘贴 B 站 Cookie，再点「验证并保存」。');
+      return;
+    }
+    const button = byId('authSubmitBtn');
+    setAuthError('');
+    setBtnBusy(button, true, '正在核对…', '验证并保存');
+    try {
+      const payload = await apiRequest('/api/auth/cookie', { method: 'POST', body: { cookie: value } });
+      state.auth = { saved: true, status: payload.status || null, warning: '' };
+      if (input) input.value = '';
+      setOffline(false);
+      render();
+      const name = (payload.status && payload.status.uname) || 'B 站账号';
+      toast(`已登录：${name}。现在同步可以读取完整作品列表和总量。`, 'success');
+      closeDialog('authDialog');
+    } catch (error) {
+      if (error && error.network) {
+        setOffline(true, OFFLINE_MESSAGE);
+        render();
+      }
+      setAuthError(`没有保存成功：${(error && error.message) || '请稍后再试'}`);
+    } finally {
+      setBtnBusy(button, false, '正在核对…', '验证并保存');
+    }
+  }
+
+  async function clearAuthCookie() {
+    const button = byId('authClearBtn');
+    setAuthError('');
+    setBtnBusy(button, true, '正在清除…', '清除登录');
+    try {
+      await apiRequest('/api/auth/cookie', { method: 'DELETE' });
+      state.auth = { saved: false, status: null, warning: '' };
+      render();
+      toast('已清除登录 Cookie，后续只读取公开数据。', 'success');
+    } catch (error) {
+      if (error && error.network) {
+        setOffline(true, OFFLINE_MESSAGE);
+        render();
+      }
+      setAuthError(`没有清除成功：${(error && error.message) || '请稍后再试'}`);
+    } finally {
+      setBtnBusy(button, false, '正在清除…', '清除登录');
     }
   }
 
@@ -5590,6 +5758,7 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
     renderJournal(account, records);
     renderAdvanced(account, records);
     renderCharts();
+    renderAuth();
     updateControls();
     updateActiveNav();
   }
@@ -5881,6 +6050,17 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
     const exportJsonBtn = byId('exportJsonBtn');
     if (exportJsonBtn) exportJsonBtn.addEventListener('click', exportCurrent);
 
+    const authOpenBtn = byId('authOpenBtn');
+    if (authOpenBtn) authOpenBtn.addEventListener('click', openAuthDialog);
+    const authForm = byId('authForm');
+    if (authForm) {
+      authForm.addEventListener('submit', (event) => {
+        submitAuthCookie(event);
+      });
+    }
+    const authClearBtn = byId('authClearBtn');
+    if (authClearBtn) authClearBtn.addEventListener('click', clearAuthCookie);
+
     const recordForm = byId('recordForm');
     if (recordForm) {
       recordForm.addEventListener('submit', (event) => {
@@ -5897,7 +6077,7 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
       });
     }
 
-    for (const id of ['recordDialog', 'csvDialog', 'jsonDialog', 'confirmDialog']) {
+    for (const id of ['recordDialog', 'csvDialog', 'jsonDialog', 'confirmDialog', 'authDialog']) {
       const dialog = byId(id);
       if (!dialog) continue;
       dialog.addEventListener('click', (event) => {
@@ -5952,6 +6132,7 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
       csvDialog: resetCsvDialog,
       jsonDialog: resetJsonDialog,
       confirmDialog: resetConfirmDialogUi,
+      authDialog: resetAuthDialogUi,
     };
     for (const [id, cleanup] of Object.entries(dialogCleanup)) {
       const dialog = byId(id);
@@ -5986,6 +6167,7 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
     initTheme();
     bindEvents();
     await loadState();
+    if (!state.offline) await loadAuth();
     parseHashIntoState();
     render();
     if (!window.echarts) loadECharts().catch(() => {});
@@ -6009,8 +6191,8 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
   "pageId": "bilibili-dongrikeai:云上观测站/web/index.html",
   "kind": "page",
   "title": "云上观测站 · UP OBSERVATORY",
-  "version": "1.1.0",
-  "updated": "2026-12-23",
+  "version": "1.2.0",
+  "updated": "2026-12-31",
   "stem": "A",
   "stemName": "奶油云朵",
   "packages": [],
@@ -6032,8 +6214,18 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
       "name": "观测日志"
     }
   ],
-  "summary": "云上观测站 · v1.1.0：把 B 站 UP 主的每一次更新记成慢慢上升的线——本地保存、公开数据同步、成长曲线与观测日志都在这一页。",
+  "summary": "云上观测站 · v1.2.0：把 B 站 UP 主的每一次更新记成慢慢上升的线——本地保存、公开数据同步、可选登录读完整作品与总量、成长曲线与观测日志都在这一页。",
   "changelog": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-31",
+      "title": "可选登录 B 站，读取完整作品与总量",
+      "items": [
+        "新增「登录 B 站（可选）」：粘贴浏览器里的 Cookie 并核对登录态；Cookie 只存本机 data/bili-cookie.txt，不导出、不上传，可随时清除。",
+        "登录后同步可读取完整作品列表与总播放、总评论、总投币；不登录仍按原来的公开数据方式工作。",
+        "修复完整列表下作品统计被当成 0 的问题：改为逐条调 view 补全，取不到的字段留空，总获赞缺失时回退资料卡。"
+      ]
+    },
     {
       "version": "1.1.0",
       "date": "2026-12-23",
@@ -6059,10 +6251,10 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
     "repo": "dongrikeaiknow/bilibili-dongrikeai",
     "path": "云上观测站/web/index.html",
     "commit": null,
-    "sha256": "394cc5af72160ecf8a3430ea845d1ed58cbab8fdb88f5729f85b4898d658cad0"
+    "sha256": null
   },
   "page": {
-    "sha256": "59c21cac66482831268b0357c3de064be8da343c0f4cb16ea4bf62e5ddbd27bb"
+    "sha256": null
   },
   "feedback": {
     "repo": "dongrikeaiknow/bilibili-dongrikeai",

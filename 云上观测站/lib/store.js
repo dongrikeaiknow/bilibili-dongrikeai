@@ -125,8 +125,8 @@ function normalizeVideo(video) {
     pubdate: Number.isFinite(pubdate) && pubdate > 0 ? Math.round(pubdate) : 0,
   };
   for (const key of ['view', 'like', 'reply', 'coin', 'favorite', 'danmaku']) {
-    const count = toCount(video[key], `视频 ${key}`);
-    normalized[key] = count == null ? 0 : count;
+    // 没取到的统计保留 null，不用 0 冒充
+    normalized[key] = toCount(video[key], `视频 ${key}`);
   }
   return normalized;
 }
@@ -134,12 +134,13 @@ function normalizeVideo(video) {
 function normalizeVideos(videos) {
   if (!Array.isArray(videos)) return [];
   const seen = new Map();
+  const score = (video) => (video.view || 0) + (video.like || 0);
   for (const raw of videos.slice(0, LIMITS.videos * 2)) {
     const video = normalizeVideo(raw);
     if (!video) continue;
     const previous = seen.get(video.bvid);
     // 同一视频出现多次时，保留数字更大的一份，避免合并时把已有数据改小。
-    if (!previous || (video.view + video.like) >= (previous.view + previous.like)) {
+    if (!previous || score(video) >= score(previous)) {
       seen.set(video.bvid, video);
     }
   }
@@ -180,6 +181,24 @@ function hasUsefulData(record) {
   return METRIC_KEYS.some((key) => record[key] != null) || Array.isArray(record.videos);
 }
 
+const VIDEO_STAT_KEYS = ['view', 'like', 'reply', 'coin', 'favorite', 'danmaku'];
+
+// 同日同一条视频合并：新值覆盖旧值，这次没取到的统计（null）保留旧值
+function mergeVideoList(existing, incoming) {
+  const previous = new Map((Array.isArray(existing) ? existing : []).map((video) => [video.bvid, video]));
+  return incoming.map((video) => {
+    const old = previous.get(video.bvid);
+    if (!old) return video;
+    const merged = { ...video };
+    for (const key of VIDEO_STAT_KEYS) {
+      if (merged[key] == null && old[key] != null) merged[key] = old[key];
+    }
+    if (!merged.title) merged.title = old.title;
+    if (!merged.pubdate) merged.pubdate = old.pubdate;
+    return merged;
+  });
+}
+
 function mergeRecord(existing, incoming) {
   if (!existing) return incoming;
   const merged = { ...existing };
@@ -188,7 +207,7 @@ function mergeRecord(existing, incoming) {
   }
   // 新记录如果没抓取到视频明细，就保留上一次的明细，避免被覆盖成空。
   if (Array.isArray(incoming.videos) && incoming.videos.length) {
-    merged.videos = incoming.videos;
+    merged.videos = mergeVideoList(existing.videos, incoming.videos);
     merged.videoCoverage = incoming.videoCoverage || 'partial';
   }
   if (incoming.videoCount != null) merged.videoCount = incoming.videoCount;

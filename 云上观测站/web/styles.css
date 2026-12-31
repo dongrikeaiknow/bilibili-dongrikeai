@@ -546,6 +546,9 @@ img { max-width: 100%; }
 .chip .icon { width: 14px; height: 14px; color: var(--sage); }
 .chip:nth-child(2) .icon { color: var(--coral); }
 .chip:nth-child(3) .icon { color: var(--rose); }
+.auth-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 13px; }
+.auth-status { color: var(--muted); font-size: 0.76rem; line-height: 1.6; }
+.auth-open-btn { flex: none; }
 
 .hero-art {
   position: relative;
@@ -1572,6 +1575,22 @@ dialog.modal[open] { animation: modalIn 0.2s ease-out; }
 }
 .field input::placeholder { color: var(--muted); font-weight: 400; }
 .field input:focus { border-color: var(--teal-bright); box-shadow: 0 0 0 3px var(--sky-soft); }
+.field textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  outline: none;
+  background: var(--input-bg);
+  color: var(--ink);
+  font: 500 0.78rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.6;
+  resize: vertical;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.field textarea::placeholder { color: var(--muted); font-weight: 400; font-family: var(--font-body); }
+.field textarea:focus { border-color: var(--teal-bright); box-shadow: 0 0 0 3px var(--sky-soft); }
 .field-hint { min-height: 1.2em; margin: 0; color: var(--muted); font-size: 0.71rem; line-height: 1.6; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 14px; }
 .form-error {

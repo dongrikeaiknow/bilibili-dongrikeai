@@ -72,7 +72,7 @@ test('WBI：mixin key 使用官方置换表，签名参数排序且大小写正�
   assert.notEqual(query, other);
 });
 
-test('normalizeVideo：缺失字段补 0，非法 bvid 返回 null', () => {
+test('normalizeVideo：读取 stat 统计，缺失字段留 null，vlist 顶层字段可读', () => {
   const video = normalizeVideo({
     bvid: 'BV1xx411c7mD',
     title: '测试视频',
@@ -90,6 +90,21 @@ test('normalizeVideo：缺失字段补 0，非法 bvid 返回 null', () => {
     favorite: 4,
     danmaku: 5,
   });
+  // 作品列表（vlist）只给 play/comment/video_review，缺的点赞、投币等留 null，不能补 0
+  const listed = normalizeVideo({
+    bvid: 'BV1yy411c7mE',
+    title: '列表里的视频',
+    created: 1700000000,
+    play: 100,
+    comment: 5,
+    video_review: 7,
+  });
+  assert.equal(listed.view, 100);
+  assert.equal(listed.reply, 5);
+  assert.equal(listed.danmaku, 7);
+  assert.equal(listed.like, null);
+  assert.equal(listed.coin, null);
+  assert.equal(listed.favorite, null);
   assert.equal(normalizeVideo({ bvid: 'nope', title: 'x' }), null);
 });
 
@@ -221,6 +236,142 @@ test('BiliClient.sync：主源被风控时降级合集+view，总量留空而不
   assert.ok(result.warnings.some((warning) => warning.includes('只取到最近 1 条')));
   assert.ok(result.warnings.some((warning) => warning.includes('已有数据不会被改小')));
   assert.ok(!calls.some((call) => call.path === '/x/space/upstat'), '不应调用已失效的 upstat');
+});
+
+test('BiliClient：手动 Cookie 优先，whoami 核对登录态', async () => {
+  const calls = [];
+  const routes = {
+    '/x/web-interface/nav': {
+      code: 0,
+      data: { isLogin: true, uname: '观测员本人', mid: 123456789, wbi_img: { img_url: WBI_IMG, sub_url: WBI_SUB } },
+    },
+  };
+  const client = new BiliClient({
+    fetchImpl: makeFetch(routes, calls),
+    sleep: async () => {},
+    now: () => 1700000000000,
+    cookie: 'SESSDATA=abc123; bili_jct=def',
+  });
+  const me = await client.whoami();
+  assert.deepEqual(me, { isLogin: true, uname: '观测员本人', mid: '123456789' });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].headers.Cookie, /SESSDATA=abc123/);
+  assert.ok(!calls.some((call) => call.path === '/x/frontend/finger/spi'), '有登录 Cookie 时不用再申请游客 buvid');
+
+  // 未登录时 whoami 如实返回
+  const guestCalls = [];
+  const guest = new BiliClient({
+    fetchImpl: makeFetch({ '/x/web-interface/nav': { code: -101, data: { isLogin: false } } }, guestCalls),
+    sleep: async () => {},
+  });
+  const anon = await guest.whoami();
+  assert.equal(anon.isLogin, false);
+
+  // 清除 Cookie 后回到游客模式：不再带登录 Cookie，重新走游客 buvid
+  client.setCookie('');
+  await client.whoami();
+  assert.ok(calls.some((call) => call.path === '/x/frontend/finger/spi'));
+  const lastNav = [...calls].reverse().find((call) => call.path === '/x/web-interface/nav');
+  assert.equal(lastNav.headers.Cookie, undefined);
+});
+
+test('BiliClient.sync：完整列表缺互动明细时逐条 view 补全，再汇总总量', async () => {
+  const calls = [];
+  const routes = {
+    ...baseRoutes(),
+    '/x/relation/stat': { code: 0, data: { follower: 39, following: 420 } },
+    '/x/web-interface/card': cardPayload({ archiveCount: 2, likeNum: 395 }),
+    '/x/space/wbi/arc/search': {
+      code: 0,
+      data: {
+        page: { count: 2 },
+        list: {
+          vlist: [
+            { bvid: 'BV1Y3f1YuEW3', title: '视频一', created: 100, play: 162, comment: 0, video_review: 0 },
+            { bvid: 'BV1Mt4we2Eih', title: '视频二', created: 200, play: 14, comment: 0, video_review: 0 },
+          ],
+        },
+      },
+    },
+    '/x/web-interface/view': function (parsed) {
+      const bvid = parsed.searchParams.get('bvid');
+      const stat = bvid === 'BV1Y3f1YuEW3'
+        ? { view: 162, like: 4, reply: 0, coin: 0, favorite: 0, danmaku: 0 }
+        : { view: 14, like: 3, reply: 0, coin: 1, favorite: 0, danmaku: 0 };
+      return jsonResponse({ code: 0, data: { bvid, stat } });
+    },
+  };
+  const client = new BiliClient({
+    fetchImpl: makeFetch(routes, calls),
+    sleep: async () => {},
+    now: () => 1700000000000,
+    cookie: 'SESSDATA=abc123',
+  });
+  const result = await client.sync('123456789');
+  assert.equal(result.videoCoverage, 'full');
+  assert.equal(result.source, 'arc-search');
+  assert.equal(result.videos.length, 2);
+  const byBvid = Object.fromEntries(result.videos.map((video) => [video.bvid, video]));
+  assert.equal(byBvid.BV1Y3f1YuEW3.like, 4);
+  assert.equal(byBvid.BV1Mt4we2Eih.coin, 1);
+  assert.deepEqual(result.metrics, {
+    fans: 39,
+    following: 420,
+    total_play: 176,
+    total_like: 7,
+    total_comment: 0,
+    total_coin: 1,
+  });
+  assert.deepEqual(result.warnings, []);
+  assert.equal(calls.filter((call) => call.path === '/x/web-interface/view').length, 2);
+  const arcCall = calls.find((call) => call.path === '/x/space/wbi/arc/search');
+  assert.match(arcCall.headers.Cookie, /SESSDATA=abc123/);
+});
+
+test('BiliClient.sync：部分作品明细取不到时总量留空，总获赞回退资料卡', async () => {
+  const routes = {
+    ...baseRoutes(),
+    '/x/relation/stat': { code: 0, data: { follower: 39, following: 420 } },
+    '/x/web-interface/card': cardPayload({ archiveCount: 2, likeNum: 395 }),
+    '/x/space/wbi/arc/search': {
+      code: 0,
+      data: {
+        page: { count: 2 },
+        list: {
+          vlist: [
+            { bvid: 'BV1Y3f1YuEW3', title: '视频一', created: 100, play: 162, comment: 0 },
+            { bvid: 'BV1Mt4we2Eih', title: '视频二', created: 200, play: 14, comment: 0 },
+          ],
+        },
+      },
+    },
+    '/x/web-interface/view': function (parsed) {
+      if (parsed.searchParams.get('bvid') === 'BV1Y3f1YuEW3') {
+        return jsonResponse({
+          code: 0,
+          data: { bvid: 'BV1Y3f1YuEW3', stat: { view: 162, like: 4, reply: 0, coin: 0, favorite: 0, danmaku: 0 } },
+        });
+      }
+      return jsonResponse({ code: -352, message: '风控' });
+    },
+  };
+  const client = new BiliClient({
+    fetchImpl: makeFetch(routes),
+    sleep: async () => {},
+    now: () => 1700000000000,
+  });
+  const result = await client.sync('123456789');
+  assert.equal(result.videoCoverage, 'full');
+  assert.equal(result.videos.find((video) => video.bvid === 'BV1Mt4we2Eih').like, null);
+  assert.deepEqual(result.metrics, {
+    fans: 39,
+    following: 420,
+    total_play: 176,
+    total_like: 395,
+    total_comment: 0,
+    total_coin: null,
+  });
+  assert.ok(result.warnings.some((warning) => warning.includes('互动明细')));
 });
 
 test('BiliClient.sync：关系接口和资料卡都失败时抛出 BiliError', async () => {

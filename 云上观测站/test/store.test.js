@@ -145,6 +145,28 @@ test('JsonStore：批量导入、跳过无效行、保留已有值和并发写�
   assert.equal(store.getAccount('300').records[0].total_play, null);
 });
 
+test('JsonStore：同日合并视频时，没取到的统计不覆盖旧值', async (t) => {
+  const { dir, file } = await tempFile();
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const store = await new JsonStore(file).init();
+  await store.saveRecord('500', {
+    date: '2026-12-20',
+    source: 'sync',
+    videos: [{ bvid: 'BV1xx411c7mD', title: '旧视频', pubdate: 100, view: 1000, like: 10, coin: 2 }],
+    videoCoverage: 'full',
+  });
+  const merged = await store.saveRecord('500', {
+    date: '2026-12-20',
+    source: 'sync',
+    videos: [{ bvid: 'BV1xx411c7mD', title: '旧视频', pubdate: 100, view: 1200, like: null, coin: null }],
+    videoCoverage: 'full',
+  });
+  const video = merged.record.videos[0];
+  assert.equal(video.view, 1200);
+  assert.equal(video.like, 10);
+  assert.equal(video.coin, 2);
+});
+
 test('JsonStore：损坏的数据文件会被另存而不是直接覆盖', async (t) => {
   const { dir, file } = await tempFile();
   t.after(() => fs.rm(dir, { recursive: true, force: true }));

@@ -89,6 +89,25 @@ function describeCode(json) {
   return hint + message;
 }
 
+const VIDEO_STAT_KEYS = ['view', 'like', 'reply', 'coin', 'favorite', 'danmaku'];
+
+/** 缺字段时返回 null，不用 0 冒充拿不到的数据 */
+function pickStat(...values) {
+  for (const value of values) {
+    const number = safeNumber(value);
+    if (number != null) return number;
+  }
+  return null;
+}
+
+function cleanCookie(value) {
+  return String(value == null ? '' : value)
+    .replace(/^\s*cookie\s*:\s*/i, '')
+    .replace(/[\r\n]+/g, ' ')
+    .trim()
+    .slice(0, 8192);
+}
+
 function normalizeVideo(raw) {
   const stat = (raw && raw.stat) || {};
   const bvid = String((raw && raw.bvid) || '').trim();
@@ -97,23 +116,26 @@ function normalizeVideo(raw) {
     bvid,
     title: String((raw && raw.title) || bvid).slice(0, 300),
     pubdate: pickNumber(raw && raw.pubdate, raw && raw.created, raw && raw.ctime),
-    view: pickNumber(stat.view, stat.play),
-    like: pickNumber(stat.like),
-    reply: pickNumber(stat.reply, stat.comment),
-    coin: pickNumber(stat.coin),
-    favorite: pickNumber(stat.favorite, stat.fav),
-    danmaku: pickNumber(stat.danmaku, stat.dm),
+    // 作品列表（vlist）只给顶层 play/comment/video_review，点赞、投币等要另外调 view 才有
+    view: pickStat(stat.view, stat.play, raw && raw.play),
+    like: pickStat(stat.like),
+    reply: pickStat(stat.reply, stat.comment, raw && raw.comment),
+    coin: pickStat(stat.coin),
+    favorite: pickStat(stat.favorite, stat.fav),
+    danmaku: pickStat(stat.danmaku, stat.dm, raw && raw.video_review),
   };
 }
 
 function mergeVideoStats(base, viewData) {
   const fresh = normalizeVideo(viewData);
   if (!fresh) return null;
-  return {
-    ...fresh,
-    title: base && base.title ? base.title : fresh.title,
-    pubdate: base && base.pubdate ? base.pubdate : fresh.pubdate,
-  };
+  const merged = { ...fresh };
+  for (const key of VIDEO_STAT_KEYS) {
+    if (fresh[key] == null && base && base[key] != null) merged[key] = base[key];
+  }
+  merged.title = base && base.title ? base.title : fresh.title;
+  merged.pubdate = base && base.pubdate ? base.pubdate : fresh.pubdate;
+  return merged;
 }
 
 class BiliClient {
@@ -124,13 +146,32 @@ class BiliClient {
     this.timeoutMs = options.timeoutMs || 12000;
     this.maxVideoPages = options.maxVideoPages || 30;
     this.partialLimit = options.partialLimit || 40;
+    this._manualCookie = cleanCookie(options.cookie);
     this._cookieCache = null;
     this._cookieCacheAt = 0;
     this._cookiePromise = null;
     this._wbiCache = null;
   }
 
+  /** 设置（或清除）B 站登录 Cookie；传空值恢复为未登录的公开访问 */
+  setCookie(cookie) {
+    const cleaned = cleanCookie(cookie);
+    this._manualCookie = cleaned;
+    if (cleaned) {
+      this._cookieCache = cleaned;
+      this._cookieCacheAt = this.now();
+    } else {
+      this._cookieCache = null;
+      this._cookieCacheAt = 0;
+    }
+    return this._manualCookie;
+  }
+
   async _ensureCookie() {
+    if (this._manualCookie) {
+      this._cookieCache = this._manualCookie;
+      return this._manualCookie;
+    }
     const age = this.now() - this._cookieCacheAt;
     if (this._cookieCache != null && age >= 0 && age < 12 * 3600 * 1000) return this._cookieCache;
     if (this._cookiePromise) return this._cookiePromise;
@@ -237,6 +278,27 @@ class BiliClient {
     const mixinKey = getMixinKey(basename(wbiImg.img_url), basename(wbiImg.sub_url));
     this._wbiCache = { mixinKey, at: this.now() };
     return mixinKey;
+  }
+
+  async whoami() {
+    const json = await this._requestJson(`${API}/x/web-interface/nav`, {
+      referer: 'https://www.bilibili.com/',
+      retries: 0,
+    });
+    const data = (json && json.data) || {};
+    if (json && json.code === 0 && data.isLogin) {
+      return {
+        isLogin: true,
+        uname: String(data.uname || ''),
+        mid: data.mid != null ? String(data.mid) : '',
+      };
+    }
+    return {
+      isLogin: false,
+      uname: '',
+      mid: '',
+      message: describeCode(json),
+    };
   }
 
   async getRelation(uid) {
@@ -372,6 +434,15 @@ class BiliClient {
     return results.sort((a, b) => b.pubdate - a.pubdate);
   }
 
+  /** 逐条补全作品统计；取不到明细的作品保留原样（统计仍是 null，不会被当成 0） */
+  async _enrichAll(uid, videos) {
+    if (!videos.length) return videos;
+    const enriched = await this._enrichVideos(uid, videos, videos.length);
+    if (!enriched.length) return videos;
+    const byBvid = new Map(enriched.map((video) => [video.bvid, video]));
+    return videos.map((video) => byBvid.get(video.bvid) || video);
+  }
+
   async _dynamicSearch(uid) {
     const found = new Map();
     let offset = '';
@@ -452,7 +523,10 @@ class BiliClient {
     try {
       const mixinKey = await this.wbiKey();
       const result = await this._arcSearch(uid, mixinKey);
-      return { ...result, source: 'arc-search', errors };
+      // 列表接口只给播放/评论/弹幕，点赞、投币等明细要继续逐条调 view 补全
+      const needsDetail = result.videos.some((video) => VIDEO_STAT_KEYS.some((key) => video[key] == null));
+      const videos = needsDetail ? await this._enrichAll(uid, result.videos) : result.videos;
+      return { ...result, videos, source: 'arc-search', errors };
     } catch (error) {
       errors.push(error);
     }
@@ -522,7 +596,18 @@ class BiliClient {
     const list = await this.listVideos(uid, { archiveCount });
     const full = list.coverage === 'full';
     const videos = list.coverage === 'full' || list.coverage === 'partial' ? list.videos : [];
-    const sum = (key) => videos.reduce((total, video) => total + (safeNumber(video[key]) || 0), 0);
+    // 任何一条作品缺了这个字段，总量就留空，不拿"部分之和"冒充完整总量
+    const sumStat = (key) => {
+      let total = 0;
+      let missing = 0;
+      for (const video of videos) {
+        const value = safeNumber(video && video[key]);
+        if (value == null) missing += 1;
+        else total += value;
+      }
+      return missing ? null : total;
+    };
+    const cardLike = card && card.likeNum != null ? card.likeNum : null;
 
     const metrics = {
       fans: relation ? relation.fans : card ? card.fans : null,
@@ -533,17 +618,24 @@ class BiliClient {
       total_coin: null,
     };
     if (full) {
-      metrics.total_play = sum('view');
-      metrics.total_like = sum('like');
-      metrics.total_comment = sum('reply');
-      metrics.total_coin = sum('coin');
-    } else if (card && card.likeNum != null) {
-      metrics.total_like = card.likeNum;
+      metrics.total_play = sumStat('view');
+      metrics.total_like = sumStat('like');
+      metrics.total_comment = sumStat('reply');
+      metrics.total_coin = sumStat('coin');
+      if (metrics.total_like == null) metrics.total_like = cardLike;
+    } else if (cardLike != null) {
+      metrics.total_like = cardLike;
     }
 
     if (full) {
       if (archiveCount != null && videos.length !== archiveCount) {
         warnings.push(`B 站资料卡显示 ${archiveCount} 条作品，本次列表取得 ${videos.length} 条，两项会以列表为准。`);
+      }
+      const missingDetail = videos.filter((video) =>
+        ['view', 'like', 'reply', 'coin'].some((key) => safeNumber(video[key]) == null)
+      ).length;
+      if (missingDetail) {
+        warnings.push(`有 ${missingDetail} 条作品的互动明细本次没有取到，受影响的总播放、总评论、总投币会留空，已有数据不会被改小。`);
       }
     } else if (list.coverage === 'partial' && videos.length) {
       warnings.push(

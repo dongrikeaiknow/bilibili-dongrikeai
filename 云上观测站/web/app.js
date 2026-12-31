@@ -77,6 +77,7 @@
     pendingConfirm: null,
     exportBusy: false,
     toasts: 0,
+    auth: { saved: false, status: null, warning: '' },
   };
 
   const byId = (id) => document.getElementById(id);
@@ -1697,6 +1698,7 @@
       state.dataError = null;
       state.syncError = null;
       absorbServerState(payload.state);
+      await loadAuth();
       render();
       toast('本地服务已重新连上。', 'success');
       if (!window.echarts) loadECharts(true).catch(() => {});
@@ -1711,6 +1713,121 @@
     } finally {
       setBtnBusy(button, false, '连接中…', '重新连接');
       updateSyncButtonMode();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // B 站登录状态（可选 Cookie）
+  // ---------------------------------------------------------------------------
+  function renderAuth() {
+    const auth = state.auth || { saved: false, status: null, warning: '' };
+    const statusEl = byId('authStatus');
+    const button = byId('authOpenBtn');
+    const who = byId('authWho');
+    const clearBtn = byId('authClearBtn');
+    const signedIn = !!(auth.status && auth.status.isLogin);
+    if (statusEl) {
+      if (state.offline) statusEl.textContent = '本地服务没连上，暂时不能设置 B 站登录。';
+      else if (signedIn) statusEl.textContent = `已登录：${auth.status.uname || auth.status.mid}（可读取完整作品列表）`;
+      else if (auth.saved) statusEl.textContent = auth.warning || '已保存登录 Cookie，但还没核对成功。';
+      else statusEl.textContent = '未登录 B 站：只读公开数据，作品列表可能不全。';
+    }
+    if (button) {
+      button.disabled = !!state.offline;
+      button.textContent = signedIn ? '登录状态' : '登录 B 站';
+    }
+    if (who) {
+      who.hidden = !signedIn;
+      who.innerHTML = signedIn
+        ? `当前已登录：<b>${esc(auth.status.uname || '未知')}</b>（UID ${esc(auth.status.mid || '—')}）`
+        : '';
+    }
+    if (clearBtn) clearBtn.hidden = !auth.saved;
+  }
+
+  async function loadAuth() {
+    try {
+      const payload = await apiRequest('/api/auth');
+      state.auth = { saved: !!payload.saved, status: payload.status || null, warning: payload.warning || '' };
+    } catch (error) {
+      if (error && error.network) state.auth = { saved: false, status: null, warning: '' };
+    }
+    renderAuth();
+  }
+
+  function setAuthError(message) {
+    const errorEl = byId('authError');
+    if (!errorEl) return;
+    errorEl.hidden = !message;
+    errorEl.textContent = message || '';
+  }
+
+  function resetAuthDialogUi() {
+    setAuthError('');
+    const input = byId('authCookieInput');
+    if (input) input.value = '';
+  }
+
+  function openAuthDialog() {
+    if (state.offline) {
+      toast('本地服务没连上，先启动看板再设置 B 站登录。', 'warn');
+      return;
+    }
+    resetAuthDialogUi();
+    renderAuth();
+    openDialog('authDialog');
+    const input = byId('authCookieInput');
+    if (input) window.setTimeout(() => input.focus(), 30);
+  }
+
+  async function submitAuthCookie(event) {
+    if (event) event.preventDefault();
+    const input = byId('authCookieInput');
+    const value = input ? input.value.trim() : '';
+    if (!value) {
+      setAuthError('先粘贴 B 站 Cookie，再点「验证并保存」。');
+      return;
+    }
+    const button = byId('authSubmitBtn');
+    setAuthError('');
+    setBtnBusy(button, true, '正在核对…', '验证并保存');
+    try {
+      const payload = await apiRequest('/api/auth/cookie', { method: 'POST', body: { cookie: value } });
+      state.auth = { saved: true, status: payload.status || null, warning: '' };
+      if (input) input.value = '';
+      setOffline(false);
+      render();
+      const name = (payload.status && payload.status.uname) || 'B 站账号';
+      toast(`已登录：${name}。现在同步可以读取完整作品列表和总量。`, 'success');
+      closeDialog('authDialog');
+    } catch (error) {
+      if (error && error.network) {
+        setOffline(true, OFFLINE_MESSAGE);
+        render();
+      }
+      setAuthError(`没有保存成功：${(error && error.message) || '请稍后再试'}`);
+    } finally {
+      setBtnBusy(button, false, '正在核对…', '验证并保存');
+    }
+  }
+
+  async function clearAuthCookie() {
+    const button = byId('authClearBtn');
+    setAuthError('');
+    setBtnBusy(button, true, '正在清除…', '清除登录');
+    try {
+      await apiRequest('/api/auth/cookie', { method: 'DELETE' });
+      state.auth = { saved: false, status: null, warning: '' };
+      render();
+      toast('已清除登录 Cookie，后续只读取公开数据。', 'success');
+    } catch (error) {
+      if (error && error.network) {
+        setOffline(true, OFFLINE_MESSAGE);
+        render();
+      }
+      setAuthError(`没有清除成功：${(error && error.message) || '请稍后再试'}`);
+    } finally {
+      setBtnBusy(button, false, '正在清除…', '清除登录');
     }
   }
 
@@ -2994,6 +3111,7 @@
     renderJournal(account, records);
     renderAdvanced(account, records);
     renderCharts();
+    renderAuth();
     updateControls();
     updateActiveNav();
   }
@@ -3285,6 +3403,17 @@
     const exportJsonBtn = byId('exportJsonBtn');
     if (exportJsonBtn) exportJsonBtn.addEventListener('click', exportCurrent);
 
+    const authOpenBtn = byId('authOpenBtn');
+    if (authOpenBtn) authOpenBtn.addEventListener('click', openAuthDialog);
+    const authForm = byId('authForm');
+    if (authForm) {
+      authForm.addEventListener('submit', (event) => {
+        submitAuthCookie(event);
+      });
+    }
+    const authClearBtn = byId('authClearBtn');
+    if (authClearBtn) authClearBtn.addEventListener('click', clearAuthCookie);
+
     const recordForm = byId('recordForm');
     if (recordForm) {
       recordForm.addEventListener('submit', (event) => {
@@ -3301,7 +3430,7 @@
       });
     }
 
-    for (const id of ['recordDialog', 'csvDialog', 'jsonDialog', 'confirmDialog']) {
+    for (const id of ['recordDialog', 'csvDialog', 'jsonDialog', 'confirmDialog', 'authDialog']) {
       const dialog = byId(id);
       if (!dialog) continue;
       dialog.addEventListener('click', (event) => {
@@ -3356,6 +3485,7 @@
       csvDialog: resetCsvDialog,
       jsonDialog: resetJsonDialog,
       confirmDialog: resetConfirmDialogUi,
+      authDialog: resetAuthDialogUi,
     };
     for (const [id, cleanup] of Object.entries(dialogCleanup)) {
       const dialog = byId(id);
@@ -3390,6 +3520,7 @@
     initTheme();
     bindEvents();
     await loadState();
+    if (!state.offline) await loadAuth();
     parseHashIntoState();
     render();
     if (!window.echarts) loadECharts().catch(() => {});

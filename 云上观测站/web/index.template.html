@@ -182,6 +182,10 @@
           <span class="chip"><svg class="icon"><use href="#i-spark"></use></svg>每天一条，慢慢积累</span>
           <span class="chip"><svg class="icon"><use href="#i-heart"></use></svg>不和别人比</span>
         </div>
+        <div class="auth-line">
+          <span id="authStatus" class="auth-status" aria-live="polite">未登录 B 站：只读公开数据，作品列表可能不全。</span>
+          <button type="button" id="authOpenBtn" class="btn btn-soft btn-sm auth-open-btn" disabled>登录 B 站</button>
+        </div>
       </div>
       <div class="hero-art" aria-hidden="true">
         <div class="hero-sun"></div>
@@ -661,6 +665,34 @@
     </div>
   </dialog>
 
+  <!-- B 站登录（可选）：只保存在本机，用来读取完整作品列表 -->
+  <dialog id="authDialog" class="modal" aria-labelledby="authDialogTitle">
+    <form id="authForm" class="modal-inner" novalidate>
+      <div class="modal-head">
+        <div>
+          <div class="kicker">BILIBILI LOGIN · OPTIONAL</div>
+          <h3 id="authDialogTitle">登录 B 站（可选）</h3>
+          <p class="modal-sub">不登录也能用；登录后同步时能读到完整作品列表和总播放、总评论、总投币。Cookie 只保存在这台电脑上，不导出、不上传。</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-dialog="authDialog" aria-label="关闭登录窗口"><svg class="icon"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <p id="authWho" class="modal-hint" hidden></p>
+        <div class="field">
+          <label for="authCookieInput">B 站 Cookie</label>
+          <textarea id="authCookieInput" rows="4" spellcheck="false" autocomplete="off" placeholder="粘贴浏览器里复制的整段 Cookie，至少要有 SESSDATA=..."></textarea>
+          <p class="field-hint">在浏览器登录 bilibili.com 后按 F12 → Application（应用程序）→ Cookies → https://www.bilibili.com，找到 SESSDATA 复制；或从 Network 里任一请求的 Request Headers 复制整段 Cookie。</p>
+        </div>
+        <p id="authError" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="authClearBtn" hidden>清除登录</button>
+        <button type="button" class="btn btn-ghost" data-close-dialog="authDialog">关闭</button>
+        <button type="submit" class="btn btn-primary" id="authSubmitBtn"><span class="btn-label">验证并保存</span><span class="btn-spinner" aria-hidden="true"></span></button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
   <script>
@@ -676,8 +708,8 @@
   "pageId": "bilibili-dongrikeai:云上观测站/web/index.html",
   "kind": "page",
   "title": "云上观测站 · UP OBSERVATORY",
-  "version": "1.1.0",
-  "updated": "2026-12-23",
+  "version": "1.2.0",
+  "updated": "2026-12-31",
   "stem": "A",
   "stemName": "奶油云朵",
   "packages": [],
@@ -699,8 +731,18 @@
       "name": "观测日志"
     }
   ],
-  "summary": "云上观测站 · v1.1.0：把 B 站 UP 主的每一次更新记成慢慢上升的线——本地保存、公开数据同步、成长曲线与观测日志都在这一页。",
+  "summary": "云上观测站 · v1.2.0：把 B 站 UP 主的每一次更新记成慢慢上升的线——本地保存、公开数据同步、可选登录读完整作品与总量、成长曲线与观测日志都在这一页。",
   "changelog": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-31",
+      "title": "可选登录 B 站，读取完整作品与总量",
+      "items": [
+        "新增「登录 B 站（可选）」：粘贴浏览器里的 Cookie 并核对登录态；Cookie 只存本机 data/bili-cookie.txt，不导出、不上传，可随时清除。",
+        "登录后同步可读取完整作品列表与总播放、总评论、总投币；不登录仍按原来的公开数据方式工作。",
+        "修复完整列表下作品统计被当成 0 的问题：改为逐条调 view 补全，取不到的字段留空，总获赞缺失时回退资料卡。"
+      ]
+    },
     {
       "version": "1.1.0",
       "date": "2026-12-23",
@@ -726,10 +768,10 @@
     "repo": "dongrikeaiknow/bilibili-dongrikeai",
     "path": "云上观测站/web/index.html",
     "commit": null,
-    "sha256": "394cc5af72160ecf8a3430ea845d1ed58cbab8fdb88f5729f85b4898d658cad0"
+    "sha256": null
   },
   "page": {
-    "sha256": "59c21cac66482831268b0357c3de064be8da343c0f4cb16ea4bf62e5ddbd27bb"
+    "sha256": null
   },
   "feedback": {
     "repo": "dongrikeaiknow/bilibili-dongrikeai",

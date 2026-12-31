@@ -5,12 +5,12 @@
 ## 一分钟认知
 
 - **项目**：云上观测站 · UP OBSERVATORY，B 站 UP 主的本地个人数据看板。
-- **用户**：中文用户，不登录 B 站账号；数据只保存在本机。
+- **用户**：中文用户；默认不登录 B 站账号，可选粘贴自己的 Cookie 来读完整作品（Cookie 只存本机 `data/bili-cookie.txt`，不导出不上传）；数据只保存在本机。
 - **运行形态**：
-  1. **本地完整模式**：`node server.js`（或 `启动看板.bat`）提供静态页面 + `/api/*`，可以同步、补录、导入导出、本地保存。
+  1. **本地完整模式**：`node server.js`（或 `启动看板.bat`）提供静态页面 + `/api/*`，可以同步、补录、导入导出、本地保存，也可选保存登录 Cookie。
   2. **静态示例模式**：GitHub Pages 上的 `云上观测站/web/index.html`（或直接双击该文件）没有后端，只展示内置 demo「麦穗观察室」；数据写入控件不可用。
 - **技术栈**：Node.js 18+ 标准库 + 原生 HTML/CSS/JS + 本地内置 ECharts 6.1.0。
-- **当前版本**：`1.1.0`。v1.1.0 在页面里加入了「页面档案」与「反馈」工具包（详见下文）。
+- **当前版本**：`1.2.0`。v1.1.0 加入「页面档案」与「反馈」工具包；v1.2.0 加入可选登录 Cookie、完整作品列表与总量修复（详见下文）。
 - **线上地址**：<https://dongrikeaiknow.github.io/bilibili-dongrikeai/>，由仓库根目录的 `index.html` 跳转到 `云上观测站/web/index.html`。
 
 完整人类可读说明在 [`README.md`](README.md)（仓库总览）和 [`云上观测站/README.md`](云上观测站/README.md)（用户手册）。
@@ -24,7 +24,7 @@
 cd 云上观测站
 node scripts/build.js
 
-# 2. 单元测试（14 项；不访问真实 B 站接口，不改默认 data/state.json）
+# 2. 单元测试（19 项；不访问真实 B 站接口，不改默认 data/state.json 和 data/bili-cookie.txt）
 node --test
 
 # 3. 本地完整模式（默认 http://127.0.0.1:8787）
@@ -39,7 +39,7 @@ node server.js
 
 - 不需要 `npm install`，不要往 `package.json` 添加依赖；确实需要新依赖时先征得用户同意。
 - 终端里没有 `node` 时，先找本机已安装的 Node 18+（例如本机的 DSH 自带运行时）；`启动看板.bat` 已会自动尝试 PATH、常见安装路径和本机 DSH 运行时。**不要把某台机器上的绝对路径写进源码或提交到仓库。**
-- 测试和临时验证请使用临时数据文件（`DATA_FILE`）或测试内存 store，不要读写默认的 `云上观测站/data/state.json`。
+- 测试和临时验证请使用临时数据文件（`DATA_FILE` / `COOKIE_FILE`）或测试内存 store，不要读写默认的 `云上观测站/data/state.json` 和 `bili-cookie.txt`。
 
 ## 仓库地图
 
@@ -52,11 +52,11 @@ node server.js
 └─ 云上观测站/
    ├─ 启动看板.bat              Windows 一键启动（必须保持 CRLF；.gitattributes 已约束）
    ├─ server.js                HTTP 服务、静态文件、JSON API（可测试的 createApp）
-   ├─ package.json             start/open/build/test 脚本；version=1.1.0；node>=18
+   ├─ package.json             start/open/build/test 脚本；version=1.2.0；node>=18
    ├─ README.md                用户手册 / 功能 / CSV、JSON 示例 / FAQ
    ├─ lib/
    │  ├─ store.js              JSON 持久化、校验、合并、导入导出、错误类
-   │  └─ bilibili.js           B 站公开接口、WBI 签名、降级策略、数据清洗
+   │  └─ bilibili.js           B 站接口、WBI 签名、登录 Cookie、view 补全与降级策略
    ├─ scripts/build.js         把 template 的占位符替换为 CSS + app.js 输出 index.html
    ├─ web/
    │  ├─ index.template.html   页面 DOM + 内联样式/脚本占位符 + 末尾 cpk-meta / cute-page-kit
@@ -65,7 +65,7 @@ node server.js
    │  ├─ vendor/echarts.min.js 本地 ECharts 6.1.0（优先加载）
    │  └─ index.html            构建产物（本地服务 & Pages 实际提供的文件）
    ├─ test/                    node:test 测试（store / bilibili / server）
-   ├─ data/                    运行时数据；被 git 忽略
+   ├─ data/                    运行时数据（state.json、可选的 bili-cookie.txt）；被 git 忽略
    ├─ .gitignore
    └─ .gitattributes           `*.bat text eol=crlf`
 ```
@@ -80,14 +80,15 @@ node server.js
 
 1. **不要提交用户数据**：`云上观测站/data/` 已在 `.gitignore` 中。它可能含用户真实的 B 站档案，不要读取、引用、截图或提交其内容；验证时用临时 `DATA_FILE`。
 2. **保持零依赖**：后端只用 Node 标准库，前端无框架、无打包器、无 npm 包。ECharts 作为本地 vendor 文件保留。
-3. **缺失值不等于 0**：B 站公开接口拿不到某个指标时保留 `null` / 不写入，绝不能用 0 冒充；同日合并时，**空值不覆盖旧值**，新值才更新。
+3. **缺失值不等于 0**：B 站公开接口拿不到某个指标时保留 `null` / 不写入，绝不能用 0 冒充（作品里的 `view / like / reply / coin / favorite / danmaku` 也一样）；同日合并时，**空值不覆盖旧值**，新值才更新。
 4. **本地优先与隐私**：服务默认只监听 `127.0.0.1`；不要加埋点、上传、账号系统。除非明确要求，不要开放到局域网/公网（`HOST=0.0.0.0` 只应作为用户显式配置）。
-5. **静态模式必须可用**：页面从 Pages 打开时没有 API，`loadState()` 要落回内置 demo 并禁用写入；不要把静态 demo 弄坏，也不要把“在线演示”写成“在线也能同步”。
-6. **构建产物必须同步**：只改源文件而忘记 build，本地页面看起来不会变。提交前检查 `web/index.html` 已更新。
-7. **不要删页面档案 / 反馈工具包**：`web/index.template.html` 末尾的 `#cpk-meta` 和内联 `#cute-page-kit` 是 v1.1.0 的功能，构建后原样留在 `web/index.html`。
-8. **未经用户明确要求，不要 commit / push / 改远端**；用户要求推送时，先验证，再 `git push origin main`。本仓库远端是 `https://github.com/dongrikeaiknow/bilibili-dongrikeai.git`。
-9. **面向用户的中文文案保持一致**：界面文案、错误提示、README / 使用说明都写中文；不要随意改成英文。
-10. **Windows 脚本换行**：编辑 `.bat` 后保持 UTF-8（可被 `chcp 65001` 读取）与 CRLF；`.gitattributes` 已指定。
+5. **不提交、不打印登录 Cookie**：登录 Cookie 只存在本机 `data/bili-cookie.txt`（已被 `.gitignore` 忽略，可用 `COOKIE_FILE` 覆盖），不要写进文档、日志、导出 JSON、Issue 或提交；测试用临时 `COOKIE_FILE` 或假客户端。
+6. **静态模式必须可用**：页面从 Pages 打开时没有 API，`loadState()` 要落回内置 demo 并禁用写入；不要把静态 demo 弄坏，也不要把“在线演示”写成“在线也能同步”。
+7. **构建产物必须同步**：只改源文件而忘记 build，本地页面看起来不会变。提交前检查 `web/index.html` 已更新。
+8. **不要删页面档案 / 反馈工具包**：`web/index.template.html` 末尾的 `#cpk-meta` 和内联 `#cute-page-kit` 是 v1.1.0 的功能，构建后原样留在 `web/index.html`。
+9. **未经用户明确要求，不要 commit / push / 改远端**；用户要求推送时，先验证，再 `git push origin main`。本仓库远端是 `https://github.com/dongrikeaiknow/bilibili-dongrikeai.git`。
+10. **面向用户的中文文案保持一致**：界面文案、错误提示、README / 使用说明都写中文；不要随意改成英文。
+11. **Windows 脚本换行**：编辑 `.bat` 后保持 UTF-8（可被 `chcp 65001` 读取）与 CRLF；`.gitattributes` 已指定。
 
 ## 数据模型与核心规则（lib/store.js）
 
@@ -133,6 +134,8 @@ node server.js
 - 一次导入最多 5000 天；入站 JSON 请求体有大小上限（`BODY_LIMIT`）。
 - 写文件使用内存队列与临时文件重命名，避免并发写坏；数据文件损坏（解析失败）时会先另存为 `.broken-*`，不要静默覆盖。
 - `ValidationError`（输入不合法）与 `BiliError`（B 站接口失败/风控）会转成用户可读错误；`createApp` 返回 `{ server, store, bili }` 便于测试注入。
+- 登录 Cookie（可选）保存在 `data/bili-cookie.txt`（与数据文件同目录，`COOKIE_FILE` 可覆盖），不属于 state，不进入导出。`BiliClient.setCookie()` / `whoami()` 负责使用与核对；`/api/auth*`（见下表）负责保存、读取与清除。
+- 登录后 `arc/search` 会返回完整列表，但列表项（vlist）只带顶层 `play / comment / video_review`，没有 `like / coin / favorite`；`listVideos()` 发现缺明细时逐条调用 `view` 补全。任何一条缺字段，对应总量就留 `null`，`total_like` 缺时回退资料卡 `like_num`。
 
 ## HTTP API（server.js）
 
@@ -147,9 +150,12 @@ node server.js
 | `POST /api/sync` | `{ uid }` | 调 `BiliClient.sync(uid)`，保存当日 sync 记录；返回 `record, created, warnings, syncedAt, videoCoverage, videoCount, state`；同一 UID 有并发合并锁 |
 | `POST /api/records` | `{ uid, date, ...metrics, note? }` | 手动补录；至少一个指标；同日合并旧值；返回 `record, created, state` |
 | `DELETE /api/records?uid=...&date=...` | — | 删除该 UID 指定日期记录；返回 `{ deleted, state }` |
+| `GET /api/auth` | — | 核对登录状态：`{ ok, saved, status: { isLogin, uname, mid } \| null, warning? }` |
+| `POST /api/auth/cookie` | `{ cookie }` | 要求含 `SESSDATA`；调用 B 站 `nav` 核对登录态，成功写入 `bili-cookie.txt` 并返回 `{ ok, saved: true, status }`；格式不对或未被认出返回 400 |
+| `DELETE /api/auth/cookie` | — | 清除内存与文件里的 Cookie，返回 `{ ok, saved: false, status: null }` |
 | `POST /api/import` | `{ uid, records: [...] }` | 批量导入；返回 `{ summary: { added, updated, skipped }, state }`；空导入会报验证错误 |
 
-服务默认端口 8787。`PORT`、`HOST`、`DATA_FILE` 是环境变量；`--open` 或 `AUTO_OPEN=1` 会触发打开浏览器。`启动看板.bat` 支持 `--no-open` 关闭这一行为。
+服务默认端口 8787。`PORT`、`HOST`、`DATA_FILE`、`COOKIE_FILE` 是环境变量；`--open` 或 `AUTO_OPEN=1` 会触发打开浏览器。`启动看板.bat` 支持 `--no-open` 关闭这一行为。若设置了 `DATA_FILE`，Cookie 文件默认落在同一目录的 `bili-cookie.txt`。
 
 ## 前端改动指南（web/）
 
@@ -160,27 +166,27 @@ node server.js
 - 表单位禁用逻辑在 `updateControls()`；demo/离线时 `addRecordBtn`、`importCsvBtn`、`importJsonBtn`、`exportJsonBtn` 应被禁用，但同时保留可浏览图表。
 - ECharts 加载顺序：先本地 `/vendor/echarts.min.js`，失败再 CDN；不要硬编码依赖外网才能显示图表。
 
-### 页面档案与反馈（v1.1.0）
+### 页面档案与反馈（v1.1.0 引入）
 
 `web/index.template.html` 末尾有：
 
-- `<script id="cpk-meta" type="application/json">`：`pageId`、`title`、`version`、`updated`、`summary`、`sections`、`changelog`、`file`（repo/path/fingerprints）、`feedback`（repo / fallbackRepo / shareRepos）。当前 version 1.1.0、repo `dongrikeaiknow/bilibili-dongrikeai`、fallback `dongrikeaiknow/issues`。
+- `<script id="cpk-meta" type="application/json">`：`pageId`、`title`、`version`、`updated`、`summary`、`sections`、`changelog`、`file`（repo/path/fingerprints）、`feedback`（repo / fallbackRepo / shareRepos）。当前 version 1.2.0、repo `dongrikeaiknow/bilibili-dongrikeai`、fallback `dongrikeaiknow/issues`。
 - `<script id="cute-page-kit">`：纯前端、零依赖的页面档案 + 反馈组件。生成顶栏 / 移动端「反馈」入口与右下角「页面档案」；提交时打开 GitHub 新建 Issue（带页面 ID、路径、版本、指纹）。
 
 维护规则：
 
 - 不要删除或重排到 `</body>` 之外导致失效；构建后确认 `web/index.html` 同时包含 `#cpk-meta` 与 `#cute-page-kit`。
 - 页面有可感知的改版时，同步更新 `cpk-meta` 的 `version`、`updated`、`summary`、`changelog`，并在 `package.json` 提升 `version`（两处保持一致）。新增可定位区域时可更新 `sections`。
-- `file.sha256` / `page.sha256` 是当前记录的文件指纹；如你重算了指纹再改，不要伪造或把过期值用于安全判断。工具包版本号在注释里（当前 1.3.0），升级工具包时以工具包头部注释为准。
+- `file.sha256` / `page.sha256` 是当前记录的文件指纹；如你重算了指纹再改，不要伪造或把过期值用于安全判断。v1.1.0 留下的旧指纹与构建产物对不上，v1.2.0 起两处暂记为 `null`（页面显示「未登记」）。工具包版本号在注释里（当前 1.3.0），升级工具包时以工具包头部注释为准。
 - 反馈默认发到本仓库 Issues；除非需求明确，不要改 `feedback.repo` / `fallbackRepo`。
 
 ## 测试、构建与提交检查
 
-当前测试清单（`node --test`，此前 14/14 通过）：
+当前测试清单（`node --test`，此前 19/19 通过）：
 
-- `test/store.test.js`（6）：UID/日期校验、record 清洗、保存/合并/删除/持久化、批量导入与并发、损坏备份、导出。
-- `test/bilibili.test.js`（6）：WBI 置换与签名、视频清洗、完整列表总量、风控降级不伪造、资料失败处理。
-- `test/server.test.js`（2）：HTTP 同步→补录→导入→删除→导出全流程；同源校验与静态路径边界。
+- `test/store.test.js`（7）：UID/日期校验、record 清洗、保存/合并/删除/持久化、同日合并视频保留旧统计、批量导入与并发、损坏备份、导出。
+- `test/bilibili.test.js`（9）：WBI 置换与签名、视频清洗与缺失留空、完整列表总量、缺明细时 view 补全、明细缺失时总量留空与总获赞回退、登录 Cookie 与 whoami、风控降级不伪造、资料失败处理。
+- `test/server.test.js`（3）：HTTP 同步→补录→导入→删除→导出全流程；登录 Cookie 的保存/核对/重启加载/清除；同源校验与静态路径边界。
 
 测试用 `node:test` + `node:assert/strict`；不联网访问真实 B 站、不碰默认数据文件。若改后端行为，补充对应断言；如仅改文档，也要重跑 build 与测试确认无意外产物差异。
 
@@ -198,7 +204,7 @@ node server.js
 
 - **页面改了不生效**：改了 `index.template.html` 但没有 build；直接改 `web/index.html` 会在下次 build 被覆盖。
 - **静态页面同步按钮不能用**：这是预期；在线/直接 double-click 是 demo 模式。本地运行 `启动看板.bat` 再试。
-- **“同步成功但数字为 0”**：不应出现；公开接口缺字段必须留空并标部分数据，避免伪造 0 或把总量相加造假。
+- **“同步成功但数字为 0”**：不应出现；`arc/search` 的 vlist 只带 `play / comment / video_review`，点赞、投币等必须逐条调 `view` 补全；任何缺字段的状态都留 `null` 并给出提示，避免伪造 0 或把部分相加造假。`store.normalizeVideo` 也不再会把缺失统计改成 0。
 - **在测试里覆盖真实数据**：默认 `DATA_FILE` 是 `云上观测站/data/state.json`；测试请用临时目录 / `DATA_FILE` 覆盖。
 - **Windows `.bat` 乱码或解析错位**：确保 UTF-8 无 BOM + CRLF，并保留首行 `chcp 65001`；编辑后实际运行一次或用临时 `PORT`/`--no-open` 验证。
 - **页面档案“反馈”路由错了**：检查 `cpk-meta.feedback` 和 `cute-page-kit` 的 `resolveFeedbackTarget` 约定；本仓库应投到本仓库 Issues，分享属性页面才投到 fallback。

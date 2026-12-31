@@ -156,6 +156,87 @@ test('HTTP 接口：同步 → 手动补录 → 导入 → 删除 → 导出完�
   assert.equal(unknownApi.status, 404);
 });
 
+test('HTTP：B 站登录 Cookie 的保存、核对、启动加载与清除', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'yunduo-auth-'));
+  const publicDir = path.join(dir, 'public');
+  await fs.mkdir(publicDir);
+  await fs.writeFile(path.join(publicDir, 'index.html'), '<!doctype html><title>云上观测站</title>hello', 'utf8');
+  const store = await new JsonStore(path.join(dir, 'state.json')).init();
+  const cookieFile = path.join(dir, 'bili-cookie.txt');
+
+  function fakeBili() {
+    const state = { cookie: '', whoamiCalls: 0 };
+    return {
+      state,
+      setCookie(value) { state.cookie = value || ''; },
+      async whoami() {
+        state.whoamiCalls += 1;
+        if (/SESSDATA=good/.test(state.cookie)) return { isLogin: true, uname: '观测员本人', mid: '123456789' };
+        return { isLogin: false, uname: '', mid: '' };
+      },
+      async sync() { throw new Error('这个测试不调用同步'); },
+    };
+  }
+
+  async function boot(bili) {
+    const app = createApp({ store, bili, publicDir, cookieFile });
+    app.server.listen(0, '127.0.0.1');
+    await once(app.server, 'listening');
+    const base = `http://127.0.0.1:${app.server.address().port}`;
+    return { base, close: () => new Promise((resolve) => app.server.close(resolve)) };
+  }
+
+  const bili = fakeBili();
+  const first = await boot(bili);
+  t.after(async () => {
+    await first.close().catch(() => {});
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const empty = await api(first.base, '/api/auth');
+  assert.equal(empty.status, 200);
+  assert.equal(empty.json.saved, false);
+  assert.equal(empty.json.status, null);
+
+  const missing = await api(first.base, '/api/auth/cookie', { method: 'POST', body: { cookie: 'foo=1' } });
+  assert.equal(missing.status, 400);
+  assert.match(missing.json.error, /SESSDATA/);
+
+  const rejected = await api(first.base, '/api/auth/cookie', { method: 'POST', body: { cookie: 'SESSDATA=bad' } });
+  assert.equal(rejected.status, 400);
+  assert.match(rejected.json.error, /没有认出/);
+  assert.equal(bili.state.cookie, '');
+
+  const saved = await api(first.base, '/api/auth/cookie', { method: 'POST', body: { cookie: 'SESSDATA=good; bili_jct=abc' } });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json.saved, true);
+  assert.equal(saved.json.status.uname, '观测员本人');
+  assert.equal(bili.state.cookie, 'SESSDATA=good; bili_jct=abc');
+  assert.equal(await fs.readFile(cookieFile, 'utf8'), 'SESSDATA=good; bili_jct=abc');
+
+  const info = await api(first.base, '/api/auth');
+  assert.equal(info.json.saved, true);
+  assert.equal(info.json.status.isLogin, true);
+
+  // 重新起一个 app 实例，模拟重启：应能从本机文件加载 Cookie
+  const secondBili = fakeBili();
+  const second = await boot(secondBili);
+  const afterRestart = await api(second.base, '/api/auth');
+  assert.equal(afterRestart.json.saved, true);
+  assert.equal(afterRestart.json.status.uname, '观测员本人');
+  assert.equal(secondBili.state.cookie, 'SESSDATA=good; bili_jct=abc');
+  await second.close();
+
+  const cleared = await api(first.base, '/api/auth/cookie', { method: 'DELETE' });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.json.saved, false);
+  assert.equal(bili.state.cookie, '');
+  const fileGone = await fs.access(cookieFile).then(() => false, () => true);
+  assert.equal(fileGone, true);
+  const finalInfo = await api(first.base, '/api/auth');
+  assert.equal(finalInfo.json.saved, false);
+});
+
 test('HTTP：同源校验与静态文件边界', async (t) => {
   const { base, port } = await setup(t);
   const goodOrigin = await api(base, '/api/activate', {
