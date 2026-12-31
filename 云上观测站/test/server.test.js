@@ -171,7 +171,7 @@ test('HTTP：B 站登录 Cookie 的保存、核对、启动加载与清除', asy
       setCookie(value) { state.cookie = value || ''; },
       async whoami() {
         state.whoamiCalls += 1;
-        if (/SESSDATA=good/.test(state.cookie)) return { isLogin: true, uname: '观测员本人', mid: '123456789' };
+        if (/SESSDATA=good/.test(state.cookie)) return { isLogin: true, uname: '观测员本人', mid: '1943358001' };
         return { isLogin: false, uname: '', mid: '' };
       },
       async sync() { throw new Error('这个测试不调用同步'); },

@@ -243,7 +243,7 @@ test('BiliClient：手动 Cookie 优先，whoami 核对登录态', async () => {
   const routes = {
     '/x/web-interface/nav': {
       code: 0,
-      data: { isLogin: true, uname: '观测员本人', mid: 123456789, wbi_img: { img_url: WBI_IMG, sub_url: WBI_SUB } },
+      data: { isLogin: true, uname: '观测员本人', mid: 1943358001, wbi_img: { img_url: WBI_IMG, sub_url: WBI_SUB } },
     },
   };
   const client = new BiliClient({
@@ -253,7 +253,7 @@ test('BiliClient：手动 Cookie 优先，whoami 核对登录态', async () => {
     cookie: 'SESSDATA=abc123; bili_jct=def',
   });
   const me = await client.whoami();
-  assert.deepEqual(me, { isLogin: true, uname: '观测员本人', mid: '123456789' });
+  assert.deepEqual(me, { isLogin: true, uname: '观测员本人', mid: '1943358001' });
   assert.equal(calls.length, 1);
   assert.match(calls[0].headers.Cookie, /SESSDATA=abc123/);
   assert.ok(!calls.some((call) => call.path === '/x/frontend/finger/spi'), '有登录 Cookie 时不用再申请游客 buvid');
@@ -307,7 +307,7 @@ test('BiliClient.sync：完整列表缺互动明细时逐条 view 补全，再�
     now: () => 1700000000000,
     cookie: 'SESSDATA=abc123',
   });
-  const result = await client.sync('123456789');
+  const result = await client.sync('1943358001');
   assert.equal(result.videoCoverage, 'full');
   assert.equal(result.source, 'arc-search');
   assert.equal(result.videos.length, 2);
@@ -360,7 +360,7 @@ test('BiliClient.sync：部分作品明细取不到时总量留空，总获赞�
     sleep: async () => {},
     now: () => 1700000000000,
   });
-  const result = await client.sync('123456789');
+  const result = await client.sync('1943358001');
   assert.equal(result.videoCoverage, 'full');
   assert.equal(result.videos.find((video) => video.bvid === 'BV1Mt4we2Eih').like, null);
   assert.deepEqual(result.metrics, {
